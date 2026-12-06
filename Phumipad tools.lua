@@ -1,5 +1,5 @@
 -- =========================================================================
---   PHUMIPAD TOOLBOX [v3.13 PRO EDITION] - UNIVERSAL NEO-GLASS
+--   PHUMIPAD TOOLBOX [v3.15.1 PRO EDITION] - UNIVERSAL NEO-GLASS
 --   Automation Tab, Custom Script Menus, Theme Tint, Glyph Fixes
 -- =========================================================================
 
@@ -273,6 +273,35 @@ local state = {
 	farmFlows = {},
 	farmSelected = 1,
 	farmOn = false,
+	-- v3.14
+	farmRecording = false,
+	farmRecMode = "เดิน",
+	pathfind = true,
+	pathShow = true,
+	tapWalk = false,
+	routeTravel = "tp",
+	autoStartOn = false,
+	autoStartDelay = 8,
+	autoStartPreset = "",
+	autoStartFarm = "",
+	placeName = "",
+	lastPlayed = 0,
+	-- v3.15
+	heatRecord = false,
+	heatShow = false,
+	heatMinimap = false,
+	heatCell = 12,
+	heatData = {},
+	discMode = "วาร์ป",
+	discordOn = false,
+	discordUrl = "",
+	discordEvery = 30,
+	discordAdmin = true,
+	discordDeath = true,
+	discordFarm = true,
+	discordGoal = true,
+	discordKick = true,
+	hudCfg = {},
 	-- v3.1: Universal / Automation
 	autoInteract = false,
 	autoInteractRange = 20,
@@ -381,7 +410,10 @@ local SAVE_KEYS = {
 	"trail", "trailMax", "rulerMode", "macroSpeed", "routeOrder", "routeSkip", "routeMode", "macroMode",
 	"quickBar", "quickBarShow", "presets", "rules", "rulesOn",
 	"espDetail", "espDetailRange", "espMaxDist", "espBg", "adminMinRank", "adminExtraGroup",
-	"farmFlows", "farmSelected"
+	"farmFlows", "farmSelected",
+	"farmRecMode", "pathfind", "pathShow", "routeTravel", "autoStartOn", "autoStartDelay", "autoStartPreset", "autoStartFarm", "placeName", "lastPlayed",
+	"heatRecord", "heatShow", "heatMinimap", "heatCell", "heatData", "discMode", "discordOn", "discordUrl", "discordEvery",
+	"discordAdmin", "discordDeath", "discordFarm", "discordGoal", "discordKick", "hudCfg"
 }
 
 local loadedWaypoints = nil -- {{name=..., cf={12 numbers} or nil}, ...}
@@ -3322,7 +3354,7 @@ do
 	subTitle.Size = UDim2.new(1, -160, 0, 12)
 	subTitle.Position = UDim2.new(0, 52, 0, 29)
 	subTitle.BackgroundTransparency = 1
-	subTitle.Text = "v3.13 Universal • " .. tostring(state.menuKey)
+	subTitle.Text = "v3.15.1 Universal • " .. tostring(state.menuKey)
 	subTitle.Font = Enum.Font.GothamMedium
 	subTitle.TextSize = 10
 	subTitle.TextXAlignment = Enum.TextXAlignment.Left
@@ -4709,7 +4741,9 @@ UI.PANIC_SKIP = {
 	"Anti-Kick", "Streamer Mode", "Auto กลับจุดตาย", "แจ้งเตือนเมื่อถึงเป้า", "Income HUD",
 	"Anti-Void", "Low HP Escape", "ตั้งเวลาออกเกม", "ออกเกมเมื่อถึงเป้า",
 	"ปลดล็อก FPS", "เตือน Ping", "เตือน FPS", "ย้ายเซิร์ฟอัตโนมัติเมื่อ Ping", "รันสคริปต์ซ้ำ", "แจ้งเตือนเพื่อน", "บันทึกรายได้",
-	"แสดง Quick Bar", "เปิดใช้กฎอัตโนมัติ", "พื้นหลังป้าย ESP"
+	"แสดง Quick Bar", "เปิดใช้กฎอัตโนมัติ", "พื้นหลังป้าย ESP",
+	"ใช้ Pathfinding", "แสดงเส้นทางบนพื้น", "เริ่มอัตโนมัติเมื่อเข้าเกม",
+	"Heatmap", "จุดร้อน", "Discord", "HUD"
 }
 function UI.panicSkipped(e)
 	local tabId = UI.rowPath(e.row)
@@ -5714,6 +5748,16 @@ function UI.applyMinimap(on)
 						if r then plot(r.Position, Color3.fromRGB(255, 205, 60), false) end
 					end
 				end
+				-- v3.15: จุดร้อน Heatmap
+				if UI.mmExtraMarks then
+					local okM, marks = pcall(UI.mmExtraMarks)
+					if okM and type(marks) == "table" then
+						for _, mk in ipairs(marks) do
+							if used > 150 then break end
+							plot(mk.pos, mk.color, false)
+						end
+					end
+				end
 			end
 			for i = used + 1, #dots do dots[i].Visible = false end
 			me.TextColor3 = UI.accent()
@@ -6093,7 +6137,15 @@ UI.CONFLICTS = {
 	-- v3.13: Auto Farm คุมตัวละครเอง
 	{"รัน Auto Farm (ลูปที่เลือก)", NAME.route, "แย่งกันพาตัวละครไปคนละทาง"},
 	{"รัน Auto Farm (ลูปที่เลือก)", NAME.collect, "แย่งกันพาตัวละครไปคนละทาง", cond = collectWalks},
-	{"รัน Auto Farm (ลูปที่เลือก)", "#macro", "แย่งกันพาตัวละครไปคนละทาง"}
+	{"รัน Auto Farm (ลูปที่เลือก)", "#macro", "แย่งกันพาตัวละครไปคนละทาง"},
+	-- v3.14
+	{"อัดฟาร์ม (เล่นเองแล้วแปลงเป็นลูป)", "รัน Auto Farm (ลูปที่เลือก)", "จะอัดการทำงานของ Auto Farm แทนที่จะอัดสิ่งที่คุณทำ"},
+	{"แตะพื้นเพื่อเดินไป (หาทางเอง)", "รัน Auto Farm (ลูปที่เลือก)", "แย่งกันพาตัวละครไปคนละทาง"},
+	{"แตะพื้นเพื่อเดินไป (หาทางเอง)", NAME.route, "แย่งกันพาตัวละครไปคนละทาง"},
+	{"แตะพื้นเพื่อเดินไป (หาทางเอง)", "#macro", "แย่งกันพาตัวละครไปคนละทาง"},
+	{"แตะพื้นเพื่อเดินไป (หาทางเอง)", NAME.delete, "ใช้การแตะเหมือนกัน แตะครั้งเดียวจะทำงานทั้งคู่"},
+	{"แตะพื้นเพื่อเดินไป (หาทางเอง)", NAME.inspect, "ใช้การแตะเหมือนกัน แตะครั้งเดียวจะทำงานทั้งคู่"},
+	{"แตะพื้นเพื่อเดินไป (หาทางเอง)", "ไม้บรรทัดวัดระยะ (แตะจุดที่จะวัด)", "ใช้การแตะเหมือนกัน แตะครั้งเดียวจะทำงานทั้งคู่"}
 }
 
 UI.SPECIAL = {
@@ -8331,6 +8383,9 @@ UI.FARM_STEPS = {
 	{key = "goto_wp", icon = "📍", label = "ไปจุดวาร์ป", fields = {
 		{k = "wp", t = "wp"},
 		{k = "mode", t = "choice", opts = {"วาร์ป", "เดิน"}, def = "วาร์ป", label = "วิธีไป"}}},
+	{key = "goto_pos", icon = "📌", label = "ไปตำแหน่ง", fields = {
+		{k = "pos", t = "here"},
+		{k = "mode", t = "choice", opts = {"เดิน", "วาร์ป"}, def = "เดิน", label = "วิธีไป"}}},
 	{key = "goto_obj", icon = "🎯", label = "ไปหาวัตถุ", fields = {
 		{k = "name", t = "text", label = "ชื่อวัตถุ (คั่นด้วย , ได้)", ph = "เช่น Tree, Rock"},
 		{k = "mode", t = "choice", opts = {"วาร์ป", "เดิน"}, def = "วาร์ป", label = "วิธีไป"}}},
@@ -8376,6 +8431,8 @@ function UI.farmStepText(st)
 	local s = d.icon .. " " .. d.label
 	if k == "goto_wp" then
 		s = string.format("%s \"%s\" (%s)", s, tostring(st.wpName or ("Spot " .. tostring(st.wp))), tostring(st.mode or "วาร์ป"))
+	elseif k == "goto_pos" then
+		s = string.format("%s (%.0f, %.0f, %.0f) (%s)", s, tonumber(st.x) or 0, tonumber(st.y) or 0, tonumber(st.z) or 0, tostring(st.mode or "เดิน"))
 	elseif k == "goto_obj" then
 		s = string.format("%s \"%s\" (%s)", s, tostring(st.name or ""), tostring(st.mode or "วาร์ป"))
 	elseif k == "interact" or k == "click" then
@@ -8415,7 +8472,11 @@ end
 local function moveToPos(pos, mode, alive)
 	local root, hum = UI.getRoot()
 	if not root or not pos then return false end
-	if mode == "เดิน" and hum then
+	if mode == "เดิน" and hum and UI.pathWalkTo then
+		-- v3.14: เดินอ้อมสิ่งกีดขวาง ถ้าไปไม่ถึงค่อยวาร์ป
+		if UI.pathWalkTo(pos, alive) then return true end
+		if not alive() then return false end
+	elseif mode == "เดิน" and hum then
 		local t0, stuck = os.clock(), 0
 		while alive() and os.clock() - t0 < 25 do
 			root, hum = UI.getRoot()
@@ -8534,6 +8595,10 @@ local function runStep(st, alive)
 			return nil
 		end
 		moveToPos(cf.Position, st.mode, alive)
+	elseif k == "goto_pos" then
+		local x, y, z = tonumber(st.x), tonumber(st.y), tonumber(st.z)
+		if not (x and y and z) then return nil end
+		moveToPos(Vector3.new(x, y - 2.5, z), st.mode, alive)
 	elseif k == "goto_obj" then
 		local obj = nearestObject(st.name)
 		if not obj then
@@ -8874,6 +8939,19 @@ function UI.openFarmEditor(index)
 						wpLbl.Text = "จุดวาร์ป: " .. v
 					end)
 				end
+			elseif f.t == "here" then
+				local function posText()
+					return draft.x and string.format("ตำแหน่ง: %.0f, %.0f, %.0f", draft.x, draft.y, draft.z) or "ตำแหน่ง: ยังไม่ได้เลือก"
+				end
+				local posLbl = addSectionLabel(params, posText())
+				UI.button(params, "📌  ใช้ตำแหน่งที่ยืนอยู่ตอนนี้", "ghost", function()
+					local root = UI.getRoot()
+					if root then
+						local p = root.Position
+						draft.x, draft.y, draft.z = math.floor(p.X * 10) / 10, math.floor(p.Y * 10) / 10, math.floor(p.Z * 10) / 10
+						posLbl.Text = posText()
+					end
+				end)
 			elseif f.t == "choice" then
 				if draft[f.k] == nil then draft[f.k] = f.def end
 				local lbl = addSectionLabel(params, (f.label or f.k) .. ": " .. tostring(draft[f.k]))
@@ -8905,6 +8983,10 @@ function UI.openFarmEditor(index)
 		draft.key = curType
 		if curType == "goto_wp" and not draft.wp then
 			sendNotification("Auto Farm", "เลือกจุดวาร์ปก่อน", Color3.fromRGB(255, 160, 0))
+			return
+		end
+		if curType == "goto_pos" and not draft.x then
+			sendNotification("Auto Farm", "กด 'ใช้ตำแหน่งที่ยืนอยู่ตอนนี้' ก่อน", Color3.fromRGB(255, 160, 0))
 			return
 		end
 		if curType == "goto_obj" and (not draft.name or draft.name == "") then
@@ -9239,6 +9321,1570 @@ function UI.openExplorer(startAt)
 		while w.gui.Parent do task.wait(0.5) end
 		if hl then pcall(function() hl:Destroy() end) end
 	end)
+end
+end
+
+
+-- =========================================================================
+-- ============ v3.14: PATHFINDING • FARM RECORDER • GAME PROFILES =========
+-- =========================================================================
+do
+local PathfindingService = game:GetService("PathfindingService")
+local ProximityPromptService = game:GetService("ProximityPromptService")
+local function flat(v) return Vector3.new(v.X, 0, v.Z) end
+local function closeOld(name)
+	for _, root in ipairs({targetContainer, playerGui}) do
+		pcall(function()
+			local old = root and root:FindFirstChild(name)
+			if old then old:Destroy() end
+		end)
+	end
+end
+local function deepcopy(t)
+	if type(t) ~= "table" then return t end
+	local o = {}
+	for k, v in pairs(t) do o[k] = deepcopy(v) end
+	return o
+end
+
+-- =====================================================================
+-- 1) PATHFINDING: เดินอ้อมสิ่งกีดขวางจริง
+-- =====================================================================
+UI._path = {token = 0}
+UI.FARM_REC_TOGGLE = "อัดฟาร์ม (เล่นเองแล้วแปลงเป็นลูป)"
+UI.TAP_WALK_TOGGLE = "แตะพื้นเพื่อเดินไป (หาทางเอง)"
+function UI.clearPathDots()
+	local P = UI._path
+	if P.folder then pcall(function() P.folder:Destroy() end) end
+	P.folder = nil
+end
+function UI.showPathDots(wps, fromIdx)
+	UI.clearPathDots()
+	if state.pathShow == false then return end
+	local f = Instance.new("Folder")
+	f.Name = "PhumipadPath"
+	local n = 0
+	for i = fromIdx or 1, #wps do
+		n = n + 1
+		if n > 90 then break end
+		local p = Instance.new("Part")
+		p.Shape = Enum.PartType.Ball
+		p.Size = (i == #wps) and Vector3.new(1.4, 1.4, 1.4) or Vector3.new(0.55, 0.55, 0.55)
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+		p.Material = Enum.Material.Neon
+		p.Color = (wps[i].Action == Enum.PathWaypointAction.Jump) and Color3.fromRGB(255, 175, 25) or UI.accent()
+		p.Transparency = 0.25
+		p.Position = wps[i].Position + Vector3.new(0, 0.4, 0)
+		p.Parent = f
+	end
+	f.Parent = Workspace
+	UI._path.folder = f
+end
+
+-- เดินตรงแบบเดิม (ใช้เมื่อปิด Pathfinding หรือหาทางไม่ได้)
+local function directWalk(pos, alive, maxT)
+	local t0, stuck = os.clock(), 0
+	while alive() and os.clock() - t0 < (maxT or 25) do
+		local root, hum = UI.getRoot()
+		if not root or not hum then return false end
+		if (flat(root.Position) - flat(pos)).Magnitude < 3.5 then return true end
+		hum:MoveTo(pos)
+		if flat(root.AssemblyLinearVelocity).Magnitude < 0.8 then
+			stuck = stuck + 0.2
+			if stuck > 0.6 then hum.Jump = true end
+			if stuck > 3 then return false end
+		else
+			stuck = 0
+		end
+		task.wait(0.2)
+	end
+	return false
+end
+UI.directWalk = directWalk
+
+-- คืนค่า true เมื่อเดินถึง • alive() = ฟังก์ชันเช็คว่ายังให้เดินต่อไหม
+function UI.pathWalkTo(pos, alive, opts)
+	opts = opts or {}
+	local P = UI._path
+	P.token = P.token + 1
+	local my = P.token
+	local function ok() return scriptAlive and P.token == my and (not alive or alive()) end
+	local root, hum = UI.getRoot()
+	if not root or not hum or not pos then return false end
+	P.walking = true
+	P.target = pos
+	local reached = false
+	if state.pathfind == false then
+		reached = directWalk(pos, ok, opts.maxT)
+	else
+		local tries = 0
+		while ok() and tries < 4 and not reached do
+			tries = tries + 1
+			root, hum = UI.getRoot()
+			if not root or not hum then break end
+			if (flat(root.Position) - flat(pos)).Magnitude < 3.5 and math.abs(root.Position.Y - pos.Y) < 6 then
+				reached = true
+				break
+			end
+			local path = PathfindingService:CreatePath({
+				AgentRadius = 2, AgentHeight = 5, AgentCanJump = true, AgentCanClimb = true, WaypointSpacing = 4
+			})
+			local okC = pcall(function() path:ComputeAsync(root.Position, pos) end)
+			if not okC or path.Status ~= Enum.PathStatus.Success then
+				-- หาทางไม่ได้ (เช่น ปลายทางลอยกลางอากาศ) -> เดินตรงแทน
+				reached = directWalk(pos, ok, 8)
+				break
+			end
+			local wps = path:GetWaypoints()
+			UI.showPathDots(wps, 1)
+			local cur, blocked = 2, false
+			local bConn = path.Blocked:Connect(function(idx) if idx >= cur then blocked = true end end)
+			while ok() and cur <= #wps and not blocked do
+				root, hum = UI.getRoot()
+				if not root or not hum or hum.Health <= 0 then blocked = true break end
+				local wp = wps[cur]
+				if wp.Action == Enum.PathWaypointAction.Jump then hum.Jump = true end
+				hum:MoveTo(wp.Position)
+				local t0, lastD, still = os.clock(), math.huge, 0
+				while ok() do
+					root = UI.getRoot()
+					if not root then break end
+					local d = (flat(root.Position) - flat(wp.Position)).Magnitude
+					if d < 2.2 and math.abs(root.Position.Y - wp.Position.Y) < 5.5 then break end
+					if d < lastD - 0.15 then still = 0 else still = still + 0.1 end
+					lastD = math.min(lastD, d)
+					if still > 0.7 then hum.Jump = true end
+					if still > 2.2 or os.clock() - t0 > 6 then blocked = true break end
+					hum:MoveTo(wp.Position)
+					task.wait(0.1)
+				end
+				cur = cur + 1
+				if P.folder and #P.folder:GetChildren() > 0 then
+					local first = P.folder:GetChildren()[1]
+					if first and first ~= P.folder:GetChildren()[#P.folder:GetChildren()] then first:Destroy() end
+				end
+			end
+			bConn:Disconnect()
+			if ok() and not blocked and cur > #wps then reached = true end
+		end
+	end
+	if P.token == my then
+		P.walking = false
+		UI.clearPathDots()
+	end
+	if not reached and opts.fallbackTp and ok() then
+		root = UI.getRoot()
+		if root then
+			root.AssemblyLinearVelocity = Vector3.zero
+			root.CFrame = CFrame.new(pos + Vector3.new(0, 3, 0))
+			reached = true
+		end
+	end
+	return reached
+end
+
+function UI.stopPathWalk()
+	UI._path.token = UI._path.token + 1
+	UI._path.walking = false
+	UI.clearPathDots()
+	local _, hum = UI.getRoot()
+	local root = UI.getRoot()
+	if hum and root then pcall(function() hum:MoveTo(root.Position) end) end
+end
+
+-- แตะพื้นเพื่อเดินไป
+UI._tapWalk = {}
+function UI.applyTapWalk(on)
+	local T = UI._tapWalk
+	for _, c in ipairs(T.conns or {}) do pcall(function() c:Disconnect() end) end
+	T.conns = nil
+	if not on then UI.stopPathWalk() return end
+	T.conns = UI.tapWatcher(function(res)
+		local pos = res.Position
+		task.spawn(function()
+			local myTok = UI._path.token + 1
+			local okWalk = UI.pathWalkTo(pos, function() return state.tapWalk end)
+			if not okWalk and state.tapWalk and UI._path.token == myTok then
+				sendNotification("เดินไปจุดที่แตะ", "หาทางไปไม่ได้ ลองแตะจุดอื่น", Color3.fromRGB(255, 160, 0))
+			end
+		end)
+	end)
+end
+
+-- =====================================================================
+-- 2) FARM RECORDER: เล่นเอง แล้วแปลงเป็นลูป Auto Farm
+-- =====================================================================
+UI._frec = {}
+local GENERIC = {part = true, handle = true, attachment = true, model = true, meshpart = true, union = true, hitbox = true, prompt = true, proximityprompt = true, base = true, main = true, root = true}
+local function promptName(pr)
+	local parent = pr.Parent
+	local nm = parent and parent.Name or ""
+	if GENERIC[string.lower(nm)] or nm == "" then
+		local m = pr:FindFirstAncestorOfClass("Model")
+		if m and m.Parent ~= Workspace and not GENERIC[string.lower(m.Name)] then return m.Name end
+		if pr.ObjectText ~= "" then return pr.ObjectText end
+		if pr.ActionText ~= "" then return pr.ActionText end
+	end
+	return nm
+end
+
+function UI.frecCount()
+	local R = UI._frec
+	return R.steps and #R.steps or 0
+end
+
+local function frecAdd(R, step, atPos)
+	local root = UI.getRoot()
+	local moved = false
+	if root and (not R.lastPos or (root.Position - R.lastPos).Magnitude > 10) then
+		local p = root.Position
+		table.insert(R.steps, {key = "goto_pos", x = math.floor(p.X * 10) / 10, y = math.floor(p.Y * 10) / 10, z = math.floor(p.Z * 10) / 10,
+			mode = state.farmRecMode or "เดิน"})
+		R.lastPos = p
+		moved = true
+	end
+	local gap = os.clock() - (R.lastT or os.clock())
+	if not moved and gap > 1.5 and #R.steps > 0 then
+		table.insert(R.steps, {key = "wait", sec = math.min(math.floor(gap * 10 + 0.5) / 10, 60)})
+	end
+	local last = R.steps[#R.steps]
+	if step.key == "interact" and last and last.key == "interact" and last.name == step.name then
+		last.count = (last.count or 1) + 1
+	elseif step.key == "click" and last and last.key == "click" and last.name == step.name then
+		last.count = (last.count or 1) + 1
+	elseif step.key == "use_tool" and last and last.key == "use_tool" then
+		last.count = (last.count or 1) + 1
+		last.interval = math.clamp(math.floor(((last.interval or 0.3) * 0.6 + math.min(gap, 3) * 0.4) * 100) / 100, 0.1, 3)
+	elseif step.key == "equip" and last and last.key == "equip" and last.name == step.name then
+		-- ถือชิ้นเดิมซ้ำ ไม่ต้องจด
+	else
+		if #R.steps >= 60 then
+			if not R.fullWarned then
+				R.fullWarned = true
+				sendNotification("อัดฟาร์ม", "ครบ 60 ขั้นแล้ว (สูงสุดต่อ 1 ลูป) • กดหยุดอัดได้เลย", Color3.fromRGB(255, 160, 0))
+			end
+			return
+		end
+		table.insert(R.steps, step)
+	end
+	R.lastT = os.clock()
+end
+
+local function frecWatchTool(R, tool)
+	if R.toolConns[tool] then return end
+	R.toolConns[tool] = tool.Activated:Connect(function()
+		if state.farmRecording then frecAdd(R, {key = "use_tool", count = 1, interval = 0.3}) end
+	end)
+end
+
+function UI.startFarmRecord()
+	local R = UI._frec
+	UI.stopFarmRecord(true)
+	R.steps, R.conns, R.toolConns, R.fullWarned = {}, {}, {}, false
+	local root = UI.getRoot()
+	R.lastPos, R.lastT = nil, os.clock()
+	R.startPos = root and root.Position
+	table.insert(R.conns, ProximityPromptService.PromptTriggered:Connect(function(pr, plr)
+		if plr ~= player or not state.farmRecording then return end
+		frecAdd(R, {key = "interact", name = promptName(pr), count = 1, range = 25})
+	end))
+	local function hookChar(char)
+		if not char then return end
+		table.insert(R.conns, char.ChildAdded:Connect(function(ch)
+			if ch:IsA("Tool") and state.farmRecording then
+				frecAdd(R, {key = "equip", name = ch.Name})
+				frecWatchTool(R, ch)
+			end
+		end))
+		for _, ch in ipairs(char:GetChildren()) do
+			if ch:IsA("Tool") then frecWatchTool(R, ch) end
+		end
+	end
+	hookChar(player.Character)
+	table.insert(R.conns, player.CharacterAdded:Connect(hookChar))
+	-- ClickDetector (ต่อเฉพาะตอนอัด จำกัดจำนวนกันเครื่องหน่วง)
+	local hooked = 0
+	local function hookCD(cd)
+		if hooked >= 1500 or not cd:IsA("ClickDetector") then return end
+		hooked = hooked + 1
+		table.insert(R.conns, cd.MouseClick:Connect(function(plr)
+			if plr == player and state.farmRecording and cd.Parent then
+				frecAdd(R, {key = "click", name = cd.Parent.Name, count = 1, range = 32})
+			end
+		end))
+	end
+	for _, d in ipairs(Workspace:GetDescendants()) do hookCD(d) end
+	table.insert(R.conns, Workspace.DescendantAdded:Connect(hookCD))
+end
+
+function UI.stopFarmRecord(silent)
+	local R = UI._frec
+	for _, c in ipairs(R.conns or {}) do pcall(function() c:Disconnect() end) end
+	for _, c in pairs(R.toolConns or {}) do pcall(function() c:Disconnect() end) end
+	R.conns, R.toolConns = {}, {}
+	if silent then return end
+	local steps = R.steps or {}
+	R.steps = {}
+	-- ตัดขั้นรอท้ายสุดที่ไม่มีประโยชน์
+	while #steps > 0 and (steps[#steps].key == "wait" or steps[#steps].key == "goto_pos") do table.remove(steps) end
+	-- ให้ลูปกลับไปจุดเริ่มต้นก่อนเริ่มรอบใหม่
+	if #steps > 0 and R.startPos and steps[1].key ~= "goto_pos" then
+		local p = R.startPos
+		table.insert(steps, 1, {key = "goto_pos", x = math.floor(p.X * 10) / 10, y = math.floor(p.Y * 10) / 10, z = math.floor(p.Z * 10) / 10,
+			mode = state.farmRecMode or "เดิน"})
+	end
+	local actions = 0
+	for _, st in ipairs(steps) do
+		if st.key ~= "goto_pos" and st.key ~= "wait" then actions = actions + 1 end
+	end
+	if actions == 0 then
+		sendNotification("อัดฟาร์ม", "ไม่ได้จดอะไรเลย • ระหว่างอัดต้องกดปุ่มโต้ตอบ (E) คลิกวัตถุ หรือถือ/ใช้เครื่องมือ", Color3.fromRGB(255, 160, 0))
+		return
+	end
+	if type(state.farmFlows) ~= "table" then state.farmFlows = {} end
+	table.insert(state.farmFlows, {name = "อัดไว้ " .. os.date("%H:%M"), loops = 0, steps = steps})
+	state.farmSelected = #state.farmFlows
+	sendNotification("🎬 อัดฟาร์มเสร็จ", string.format("ได้ %d ขั้น • ตรวจ/แก้ในหน้าต่างที่เปิดขึ้น แล้วกดบันทึก", #steps), UI.accent())
+	if UI.rebuildFarmList then pcall(UI.rebuildFarmList) end
+	-- ตอนกดปิดหมด (Panic) ไม่เด้งหน้าต่างขึ้นมา
+	if UI.openFarmEditor and not UI.muteNotif then pcall(UI.openFarmEditor, #state.farmFlows) end
+end
+
+-- =====================================================================
+-- 3) GAME PROFILES: เริ่มอัตโนมัติเมื่อเข้าเกม + คลังเกม (นำเข้าข้ามเกม)
+-- =====================================================================
+function UI.runAutoStart()
+	if not state.autoStartOn then return end
+	task.spawn(function()
+		task.wait(math.clamp(tonumber(state.autoStartDelay) or 8, 1, 120))
+		if not scriptAlive or not state.autoStartOn then return end
+		local t0 = os.clock()
+		while scriptAlive and os.clock() - t0 < 30 do
+			local root, hum = UI.getRoot()
+			if root and hum and hum.Health > 0 then break end
+			task.wait(0.5)
+		end
+		local did = {}
+		local pname = tostring(state.autoStartPreset or "")
+		if pname ~= "" then
+			local p = UI.findPreset and UI.findPreset(pname)
+			if p then
+				pcall(UI.applyPreset, p, true, true)
+				table.insert(did, "ชุดเมนู \"" .. p.name .. "\"")
+			else
+				sendNotification("เริ่มอัตโนมัติ", "ไม่พบชุดเมนู \"" .. pname .. "\"", Color3.fromRGB(255, 160, 0))
+			end
+		end
+		local fname = tostring(state.autoStartFarm or "")
+		if fname ~= "" then
+			local idx = nil
+			for i, f in ipairs(type(state.farmFlows) == "table" and state.farmFlows or {}) do
+				if f.name == fname then idx = i break end
+			end
+			if idx then
+				state.farmSelected = idx
+				if UI.rebuildFarmList then pcall(UI.rebuildFarmList) end
+				local e = UI.findEntry(UI.FARM_TOGGLE)
+				if e and not e.on then pcall(e.activate) end
+				table.insert(did, "ลูป \"" .. fname .. "\"")
+			else
+				sendNotification("เริ่มอัตโนมัติ", "ไม่พบลูปฟาร์ม \"" .. fname .. "\"", Color3.fromRGB(255, 160, 0))
+			end
+		end
+		if #did > 0 then
+			sendNotification("🎮 เริ่มอัตโนมัติแล้ว", table.concat(did, " + "), UI.accent())
+		end
+	end)
+end
+
+-- จำชื่อเกม + เวลาเล่นล่าสุด (ไว้แสดงในคลังเกมของเกมอื่น)
+task.spawn(function()
+	state.lastPlayed = os.time()
+	local ok, info = pcall(function() return MarketplaceService:GetProductInfo(game.PlaceId) end)
+	if ok and type(info) == "table" and type(info.Name) == "string" then state.placeName = info.Name end
+	while scriptAlive do
+		task.wait(60)
+		state.lastPlayed = os.time()
+	end
+end)
+
+local function readOtherConfigs()
+	local list = {}
+	if not canFileIO or type(listfiles) ~= "function" then return list, "executor ไม่รองรับ listfiles" end
+	local okL, files = pcall(listfiles, CONFIG_FOLDER)
+	if not okL or type(files) ~= "table" then return list, "อ่านโฟลเดอร์ไม่ได้" end
+	for _, path in ipairs(files) do
+		local id = string.match(tostring(path), "config_(%d+)%.json$")
+		if id and tonumber(id) ~= game.PlaceId then
+			local okR, data = pcall(function() return HttpService:JSONDecode(readfile(path)) end)
+			if okR and type(data) == "table" then
+				local v = type(data.values) == "table" and data.values or {}
+				local wpN = 0
+				for _, wp in ipairs(type(data.waypoints) == "table" and data.waypoints or {}) do
+					if type(wp) == "table" and type(wp.cf) == "table" then wpN = wpN + 1 end
+				end
+				table.insert(list, {
+					id = tonumber(id), path = path, data = data, values = v,
+					name = (type(v.placeName) == "string" and v.placeName ~= "") and v.placeName or ("Place " .. id),
+					last = tonumber(v.lastPlayed) or 0,
+					nWp = wpN,
+					nFarm = type(v.farmFlows) == "table" and #v.farmFlows or 0,
+					nPreset = type(v.presets) == "table" and #v.presets or 0,
+					nRule = type(v.rules) == "table" and #v.rules or 0
+				})
+			end
+		end
+	end
+	table.sort(list, function(a, b) return a.last > b.last end)
+	return list
+end
+
+local function cfFromEntry(entry)
+	if type(entry) ~= "table" or type(entry.cf) ~= "table" or #entry.cf ~= 12 then return nil end
+	local ok, cf = pcall(function() return CFrame.new((table.unpack or unpack)(entry.cf)) end)
+	return ok and cf or nil
+end
+
+local function importFrom(src, what)
+	local v, data = src.values, src.data
+	local n = 0
+	if what == "farm" then
+		if type(state.farmFlows) ~= "table" then state.farmFlows = {} end
+		local wps = type(data.waypoints) == "table" and data.waypoints or {}
+		for _, f in ipairs(type(v.farmFlows) == "table" and v.farmFlows or {}) do
+			local nf = deepcopy(f)
+			nf.name = tostring(nf.name or "ลูป") .. " (จาก " .. src.name .. ")"
+			-- จุดวาร์ปของอีกเกมใช้เลขช่องไม่ตรงกัน -> แปลงเป็น "ไปตำแหน่ง" ด้วยพิกัดจริง
+			for _, st in ipairs(nf.steps or {}) do
+				if st.key == "goto_wp" then
+					local cf = cfFromEntry(wps[tonumber(st.wp) or -1])
+					if cf then
+						st.key, st.x, st.y, st.z = "goto_pos", cf.Position.X, cf.Position.Y, cf.Position.Z
+						st.wp, st.wpName = nil, nil
+					end
+				end
+			end
+			table.insert(state.farmFlows, nf)
+			n = n + 1
+		end
+		if UI.rebuildFarmList then pcall(UI.rebuildFarmList) end
+	elseif what == "wp" then
+		for _, entry in ipairs(type(data.waypoints) == "table" and data.waypoints or {}) do
+			local cf = cfFromEntry(entry)
+			if cf and UI.addWaypoint then
+				UI.addWaypoint(tostring(entry.name or "Spot"), cf)
+				n = n + 1
+			end
+		end
+	elseif what == "preset" then
+		if type(state.presets) ~= "table" then state.presets = {} end
+		local have = {}
+		for _, p in ipairs(state.presets) do have[string.lower(tostring(p.name))] = true end
+		for _, p in ipairs(type(v.presets) == "table" and v.presets or {}) do
+			if type(p) == "table" and not have[string.lower(tostring(p.name))] then
+				table.insert(state.presets, deepcopy(p))
+				n = n + 1
+			end
+		end
+		if UI.rebuildPresetList then pcall(UI.rebuildPresetList) end
+	elseif what == "rule" then
+		if type(state.rules) ~= "table" then state.rules = {} end
+		for _, r in ipairs(type(v.rules) == "table" and v.rules or {}) do
+			if #state.rules >= 20 then break end
+			table.insert(state.rules, deepcopy(r))
+			n = n + 1
+		end
+		if UI.rebuildRuleSummary then pcall(UI.rebuildRuleSummary) end
+	end
+	return n
+end
+
+function UI.openGameLibrary()
+	closeOld("Phumipad_GameLibrary")
+	local w = UI.window("Phumipad_GameLibrary", "คลังเกม (นำเข้าข้ามเกม)", "📚", 350)
+	local list, err = readOtherConfigs()
+	local selected = nil
+	local info = addSectionLabel(w.content, "")
+	info.TextWrapped = true
+	info.AutomaticSize = Enum.AutomaticSize.Y
+	local sc = Instance.new("ScrollingFrame")
+	local cam = Workspace.CurrentCamera
+	sc.Size = UDim2.new(1, 0, 0, cam and math.clamp(cam.ViewportSize.Y - 420, 120, 300) or 200)
+	sc.BackgroundTransparency = 1
+	sc.BorderSizePixel = 0
+	sc.ScrollBarThickness = 3
+	sc.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	sc.CanvasSize = UDim2.new(0, 0, 0, 0)
+	sc.LayoutOrder = getOrder()
+	sc.Parent = w.content
+	local ll = Instance.new("UIListLayout")
+	ll.SortOrder = Enum.SortOrder.LayoutOrder
+	ll.Padding = UDim.new(0, 6)
+	ll.Parent = sc
+	local rows = {}
+	local function paintRows()
+		for src, st in pairs(rows) do
+			st.Color = (src == selected) and UI.accent() or UI.color("stroke")
+			st.Transparency = (src == selected) and 0 or 0.35
+		end
+		if selected then
+			info.Text = string.format("เลือก: %s • จุดวาร์ป %d • ลูปฟาร์ม %d • ชุดเมนู %d • กฎ %d", selected.name, selected.nWp, selected.nFarm, selected.nPreset, selected.nRule)
+		else
+			info.Text = (#list == 0) and (err and ("⚠ " .. err) or "ยังไม่มีข้อมูลของเกมอื่น • เข้าเกมอื่นแล้วรันสคริปต์ จะมีรายการขึ้นที่นี่") or "แตะเกมที่ต้องการนำเข้า แล้วเลือกสิ่งที่จะนำเข้าด้านล่าง"
+		end
+	end
+	for i, src in ipairs(list) do
+		local row, stroke = UI.card(sc, 46)
+		row.LayoutOrder = i
+		row:SetAttribute("PPNoCompact", true)
+		rows[src] = stroke
+		local t = Instance.new("TextLabel")
+		t.Size = UDim2.new(1, -16, 0, 20)
+		t.Position = UDim2.new(0, 10, 0, 4)
+		t.BackgroundTransparency = 1
+		t.Text = src.name
+		t.Font = Enum.Font.GothamBold
+		t.TextSize = 12.5
+		t.TextXAlignment = Enum.TextXAlignment.Left
+		t.TextTruncate = Enum.TextTruncate.AtEnd
+		t.Parent = row
+		UI.bind(t, "TextColor3", "text")
+		local s = Instance.new("TextLabel")
+		s.Size = UDim2.new(1, -16, 0, 16)
+		s.Position = UDim2.new(0, 10, 0, 24)
+		s.BackgroundTransparency = 1
+		s.Text = string.format("📍%d  🏭%d  🧩%d  ⚡%d  •  %s", src.nWp, src.nFarm, src.nPreset, src.nRule,
+			src.last > 0 and ("เล่นล่าสุด " .. os.date("%d/%m %H:%M", src.last)) or ("PlaceId " .. src.id))
+		s.Font = Enum.Font.GothamMedium
+		s.TextSize = 10.5
+		s.TextXAlignment = Enum.TextXAlignment.Left
+		s.TextTruncate = Enum.TextTruncate.AtEnd
+		s.Parent = row
+		UI.bind(s, "TextColor3", "sub")
+		local b = Instance.new("TextButton")
+		b.Size = UDim2.new(1, 0, 1, 0)
+		b.BackgroundTransparency = 1
+		b.Text = ""
+		b.ZIndex = 4
+		b.Parent = row
+		b.MouseButton1Click:Connect(function()
+			selected = src
+			paintRows()
+		end)
+	end
+	local function doImport(what, label)
+		if not selected then
+			sendNotification("คลังเกม", "แตะเลือกเกมก่อน", Color3.fromRGB(255, 160, 0))
+			return
+		end
+		local n = importFrom(selected, what)
+		sendNotification("📚 นำเข้าแล้ว", string.format("%s %d รายการ จาก %s", label, n, selected.name), n > 0 and UI.accent() or Color3.fromRGB(255, 160, 0))
+	end
+	UI.buttonPair(w.content, "นำเข้าลูปฟาร์ม", "primary", function() doImport("farm", "ลูปฟาร์ม") end,
+		"นำเข้าจุดวาร์ป", "ghost", function() doImport("wp", "จุดวาร์ป") end)
+	UI.buttonPair(w.content, "นำเข้าชุดเมนู", "ghost", function() doImport("preset", "ชุดเมนู") end,
+		"นำเข้ากฎ", "ghost", function() doImport("rule", "กฎ") end)
+	local delArm = 0
+	local delBtn, setDel
+	delBtn, setDel = UI.button(w.content, "🗑  ลบข้อมูลของเกมที่เลือก", "ghost", function()
+		if not selected then
+			sendNotification("คลังเกม", "แตะเลือกเกมก่อน", Color3.fromRGB(255, 160, 0))
+			return
+		end
+		if os.clock() - delArm > 2.5 then
+			delArm = os.clock()
+			setDel("danger", "แตะอีกครั้งเพื่อลบ " .. selected.name)
+			task.delay(2.5, function() if delBtn.Parent then setDel("ghost", "🗑  ลบข้อมูลของเกมที่เลือก") end end)
+			return
+		end
+		if type(delfile) == "function" and pcall(delfile, selected.path) then
+			sendNotification("คลังเกม", "ลบข้อมูลของ " .. selected.name .. " แล้ว", UI.accent())
+			w.close()
+			UI.openGameLibrary()
+		else
+			sendNotification("คลังเกม", "ลบไม่ได้ (executor ไม่รองรับ delfile)", Color3.fromRGB(255, 80, 80))
+		end
+	end)
+	UI.hintLabel(w.content, "นำเข้า = เพิ่มต่อท้ายของเดิม ไม่ลบของเกมนี้ • ลูปฟาร์มที่ใช้จุดวาร์ปของเกมนั้น จะแปลงเป็น 'ไปตำแหน่ง' ด้วยพิกัดจริงให้อัตโนมัติ")
+	paintRows()
+end
+end
+
+
+-- =========================================================================
+-- ============ v3.15: SMART FARM • HEATMAP • DISCORD • HUD BUILDER ========
+-- =========================================================================
+do
+local function closeOld(name)
+	for _, root in ipairs({targetContainer, playerGui}) do
+		pcall(function()
+			local old = root and root:FindFirstChild(name)
+			if old then old:Destroy() end
+		end)
+	end
+end
+local function instPos(inst)
+	if not inst then return nil end
+	if inst:IsA("BasePart") then return inst.Position end
+	if inst:IsA("Attachment") then return inst.WorldPosition end
+	if inst:IsA("Model") then
+		local ok, cf = pcall(function() return inst:GetPivot() end)
+		return ok and cf.Position or nil
+	end
+	return nil
+end
+local function inCharacter(inst)
+	local m = inst:FindFirstAncestorOfClass("Model")
+	while m do
+		if m:FindFirstChildOfClass("Humanoid") then return true end
+		m = m:FindFirstAncestorOfClass("Model")
+	end
+	return false
+end
+local function fmtTime(sec)
+	sec = math.max(0, math.floor(sec))
+	local h, m, s = math.floor(sec / 3600), math.floor((sec % 3600) / 60), sec % 60
+	if h > 0 then return string.format("%d:%02d:%02d", h, m, s) end
+	return string.format("%02d:%02d", m, s)
+end
+local function fmtNum(n)
+	if not n then return "—" end
+	return (n < 0 and "-" or "") .. formatStatDiff(math.abs(n))
+end
+local function signed(n)
+	if not n then return "—" end
+	return (n >= 0 and "+" or "-") .. formatStatDiff(math.abs(n))
+end
+local function scrollBox(parent, h)
+	local sc = Instance.new("ScrollingFrame")
+	sc.Size = UDim2.new(1, 0, 0, h)
+	sc.BackgroundTransparency = 1
+	sc.BorderSizePixel = 0
+	sc.ScrollBarThickness = 3
+	sc.CanvasSize = UDim2.new(0, 0, 0, 0)
+	sc.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	sc.LayoutOrder = getOrder()
+	sc.Parent = parent
+	local ll = Instance.new("UIListLayout")
+	ll.SortOrder = Enum.SortOrder.LayoutOrder
+	ll.Padding = UDim.new(0, 6)
+	ll.Parent = sc
+	return sc
+end
+local function readPingMs()
+	local ok, v = pcall(function() return Stats.Network.ServerStatsItem["Data Ping"]:GetValue() end)
+	if ok and type(v) == "number" and v > 0 then return math.floor(v) end
+	ok, v = pcall(function() return player:GetNetworkPing() * 2000 end)
+	if ok and type(v) == "number" then return math.floor(v) end
+	return nil
+end
+UI.sessionStart = UI.sessionStart or os.clock()
+
+-- FPS กลาง (นับเฉพาะตอนมีคนใช้)
+UI._fpsMeter = {users = 0, fps = 0}
+function UI.fpsMeter(on)
+	local F = UI._fpsMeter
+	F.users = math.max(0, F.users + (on and 1 or -1))
+	if F.users > 0 and not F.conn then
+		local frames, t0 = 0, os.clock()
+		F.conn = RunService.RenderStepped:Connect(function()
+			frames = frames + 1
+			local now = os.clock()
+			if now - t0 >= 1 then
+				F.fps = math.floor(frames / (now - t0) + 0.5)
+				frames, t0 = 0, now
+			end
+		end)
+	elseif F.users == 0 and F.conn then
+		F.conn:Disconnect()
+		F.conn = nil
+	end
+end
+
+-- =====================================================================
+-- ตัวจับ "เงินขึ้น" กลาง (ใช้ร่วม Heatmap / ฟาร์มอัจฉริยะ / Discord)
+-- =====================================================================
+function UI.mainStatValue()
+	local E = UI.earn
+	local src = E and E.mainSource and E.mainSource()
+	if not src or not src.obj or not src.obj.Parent then return nil, nil end
+	return parseStatNumber(src.obj.Value), src.name
+end
+UI._gain = {listeners = {}}
+task.spawn(function()
+	local G = UI._gain
+	while scriptAlive do
+		task.wait(0.5)
+		local v, name = UI.mainStatValue()
+		if v then
+			if G.last ~= nil and G.name == name and v ~= G.last then
+				local d = v - G.last
+				for _, fn in pairs(G.listeners) do pcall(fn, d, name) end
+			end
+			G.last, G.name = v, name
+		end
+	end
+end)
+
+-- =====================================================================
+-- 2) HEATMAP รายได้
+-- =====================================================================
+UI._heat = {index = {}}
+local function cellSize() return math.clamp(tonumber(state.heatCell) or 12, 4, 60) end
+local function heatKey(x, z)
+	local c = cellSize()
+	return math.floor(x / c) .. "," .. math.floor(z / c)
+end
+function UI.heatRebuildIndex()
+	local H = UI._heat
+	H.index = {}
+	if type(state.heatData) ~= "table" then state.heatData = {} end
+	for _, c in ipairs(state.heatData) do
+		c.k = c.k or heatKey(c.x, c.z)
+		H.index[c.k] = c
+	end
+end
+function UI.heatAdd(pos, gain)
+	local H = UI._heat
+	if not H.built then H.built = true; UI.heatRebuildIndex() end
+	if type(state.heatData) ~= "table" then state.heatData = {} end
+	local k = heatKey(pos.X, pos.Z)
+	local c = H.index[k]
+	if not c then
+		if #state.heatData >= 400 then
+			table.sort(state.heatData, function(a, b) return (a.g or 0) > (b.g or 0) end)
+			local rm = table.remove(state.heatData)
+			if rm then H.index[rm.k or ""] = nil end
+		end
+		c = {x = pos.X, y = pos.Y, z = pos.Z, g = 0, n = 0, k = k}
+		table.insert(state.heatData, c)
+		H.index[k] = c
+	end
+	c.n = c.n + 1
+	c.g = c.g + gain
+	c.x = math.floor((c.x + (pos.X - c.x) / c.n) * 10) / 10
+	c.y = math.floor((c.y + (pos.Y - c.y) / c.n) * 10) / 10
+	c.z = math.floor((c.z + (pos.Z - c.z) / c.n) * 10) / 10
+	H.dirty = true
+end
+function UI.heatTop(n)
+	local list = {}
+	for _, c in ipairs(type(state.heatData) == "table" and state.heatData or {}) do
+		if (c.g or 0) > 0 then table.insert(list, c) end
+	end
+	table.sort(list, function(a, b) return a.g > b.g end)
+	local out = {}
+	for i = 1, math.min(n or #list, #list) do out[i] = list[i] end
+	return out
+end
+local function heatColor(r)
+	r = math.clamp(r, 0, 1)
+	if r < 0.5 then
+		return Color3.fromRGB(0, 230, 120):Lerp(Color3.fromRGB(255, 215, 0), r * 2)
+	end
+	return Color3.fromRGB(255, 215, 0):Lerp(Color3.fromRGB(255, 50, 60), (r - 0.5) * 2)
+end
+UI._gain.listeners.heat = function(d)
+	if not state.heatRecord or d <= 0 then return end
+	local root = UI.getRoot()
+	if root then UI.heatAdd(root.Position, d) end
+end
+
+function UI.drawHeat()
+	local H = UI._heat
+	if H.folder then pcall(function() H.folder:Destroy() end) end
+	H.folder = nil
+	if not state.heatShow then return end
+	local top = UI.heatTop(40)
+	if #top == 0 then return end
+	local maxG = top[1].g
+	local f = Instance.new("Folder")
+	f.Name = "PhumipadHeat"
+	local size = cellSize() * 0.85
+	for i, c in ipairs(top) do
+		local r = maxG > 0 and (c.g / maxG) or 0
+		local p = Instance.new("Part")
+		p.Shape = Enum.PartType.Cylinder
+		p.Size = Vector3.new(0.25, size, size)
+		p.CFrame = CFrame.new(c.x, c.y - 2.8, c.z) * CFrame.Angles(0, 0, math.rad(90))
+		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+		p.Material = Enum.Material.Neon
+		p.Color = heatColor(r)
+		p.Transparency = 0.75 - r * 0.35
+		p.Parent = f
+		if i <= 5 then
+			local bb = Instance.new("BillboardGui")
+			bb.Size = UDim2.new(0, 120, 0, 26)
+			bb.StudsOffset = Vector3.new(0, 3, 0)
+			bb.AlwaysOnTop = true
+			bb.MaxDistance = 600
+			bb.Parent = p
+			local t = Instance.new("TextLabel")
+			t.Size = UDim2.new(1, 0, 1, 0)
+			t.BackgroundTransparency = 1
+			t.Text = string.format("🔥 #%d  %s", i, signed(c.g))
+			t.Font = Enum.Font.GothamBlack
+			t.TextSize = 13
+			t.TextColor3 = heatColor(r)
+			t.TextStrokeTransparency = 0.3
+			t.Parent = bb
+		end
+	end
+	f.Parent = Workspace
+	H.folder = f
+end
+function UI.applyHeatShow(on)
+	local H = UI._heat
+	H.token = (H.token or 0) + 1
+	local my = H.token
+	UI.drawHeat()
+	if not on then return end
+	task.spawn(function()
+		while scriptAlive and H.token == my and state.heatShow do
+			task.wait(4)
+			if H.dirty then
+				H.dirty = false
+				UI.drawHeat()
+			end
+		end
+	end)
+end
+-- จุดบน Mini map
+function UI.mmExtraMarks()
+	if not state.heatMinimap then return nil end
+	local top = UI.heatTop(25)
+	local maxG = top[1] and top[1].g or 1
+	local out = {}
+	for _, c in ipairs(top) do
+		table.insert(out, {pos = Vector3.new(c.x, c.y, c.z), color = heatColor(c.g / maxG)})
+	end
+	return out
+end
+function UI.heatSummary()
+	local top = UI.heatTop(nil)
+	if #top == 0 then return "ยังไม่มีข้อมูล • เปิด 'จด Heatmap' แล้วฟาร์มตามปกติ" end
+	local total = 0
+	for _, c in ipairs(top) do total = total + c.g end
+	return string.format("%d จุดที่มีรายได้ • รวม %s • จุดร้อนสุด %s (%d ครั้ง)", #top, signed(total), signed(top[1].g), top[1].n)
+end
+function UI.heatMakeRoute(n)
+	local top = UI.heatTop(n or 5)
+	if #top == 0 then
+		sendNotification("Heatmap", "ยังไม่มีจุดร้อน", Color3.fromRGB(255, 160, 0))
+		return
+	end
+	for i, c in ipairs(top) do
+		if UI.addWaypoint then UI.addWaypoint(string.format("🔥%d %s", i, signed(c.g)), CFrame.new(c.x, c.y, c.z)) end
+	end
+	sendNotification("🔥 สร้างจุดวาร์ปแล้ว", #top .. " จุดร้อนสุดเพิ่มในแท็บ Point แล้ว • เปิด Run Route ได้เลย", UI.accent())
+end
+function UI.heatMakeFarm(n)
+	local top = UI.heatTop(n or 5)
+	if #top == 0 then
+		sendNotification("Heatmap", "ยังไม่มีจุดร้อน", Color3.fromRGB(255, 160, 0))
+		return
+	end
+	local steps = {}
+	for _, c in ipairs(top) do
+		table.insert(steps, {key = "goto_pos", x = c.x, y = c.y, z = c.z, mode = "เดิน"})
+		table.insert(steps, {key = "interact", name = "", count = 1, range = 20})
+		table.insert(steps, {key = "wait", sec = math.clamp(tonumber(state.routeDelay) or 3, 1, 30)})
+	end
+	if type(state.farmFlows) ~= "table" then state.farmFlows = {} end
+	table.insert(state.farmFlows, {name = "จุดร้อน " .. os.date("%H:%M"), loops = 0, steps = steps})
+	state.farmSelected = #state.farmFlows
+	if UI.rebuildFarmList then pcall(UI.rebuildFarmList) end
+	if UI.openFarmEditor then pcall(UI.openFarmEditor, #state.farmFlows) end
+end
+
+-- =====================================================================
+-- 1) ฟาร์มอัจฉริยะ (Auto Discover)
+-- =====================================================================
+UI._disc = {groups = {}, token = 0}
+local RISKY = {"buy", "ซื้อ", "purchase", "teleport", "travel", "portal", "วาร์ป", "leave", "exit", "ออกจาก", "rebirth",
+	"reset", "รีเซ็ต", "delete", "ลบ", "join", "queue", "เข้าร่วม", "robux", "gamepass", "trade", "เทรด", "gift", "donate",
+	"upgrade", "อัปเกรด", "อัพเกรด", "unlock", "ปลดล็อก", "spin", "สุ่ม", "hatch", "craft", "lobby", "server"}
+local GENERIC = {part = true, handle = true, attachment = true, model = true, meshpart = true, union = true, hitbox = true,
+	prompt = true, proximityprompt = true, base = true, main = true, root = true, primarypart = true}
+local function isRisky(text)
+	text = string.lower(text)
+	for _, w in ipairs(RISKY) do
+		if string.find(text, w, 1, true) then return true end
+	end
+	return false
+end
+local function promptObjName(pr)
+	local parent = pr.Parent
+	local nm = parent and parent.Name or ""
+	if GENERIC[string.lower(nm)] or nm == "" then
+		local m = pr:FindFirstAncestorOfClass("Model")
+		if m and m.Parent ~= Workspace and not GENERIC[string.lower(m.Name)] then return m.Name end
+	end
+	return nm
+end
+
+function UI.discScan(onDone)
+	local D = UI._disc
+	D.token = D.token + 1
+	local my = D.token
+	D.scanning = true
+	task.spawn(function()
+		local root = UI.getRoot()
+		local map, list = {}, {}
+		local all = Workspace:GetDescendants()
+		for i, d in ipairs(all) do
+			if D.token ~= my then return end
+			local kind, name, text, pos = nil, nil, "", nil
+			if d:IsA("ProximityPrompt") then
+				if d.Enabled and d.Parent and not inCharacter(d) then
+					kind, name = "P", promptObjName(d)
+					text = d.ActionText .. " " .. d.ObjectText
+					pos = instPos(d.Parent)
+				end
+			elseif d:IsA("ClickDetector") then
+				if d.Parent and not inCharacter(d) then
+					kind, name, pos = "C", d.Parent.Name, instPos(d.Parent)
+				end
+			elseif d:IsA("Tool") then
+				local h = d:FindFirstChild("Handle") or d:FindFirstChildWhichIsA("BasePart")
+				if h and not inCharacter(d) then kind, name, pos = "T", d.Name, h.Position end
+			end
+			if kind and name and name ~= "" and pos then
+				local key = kind .. "|" .. name
+				local g = map[key]
+				if not g then
+					g = {key = key, kind = kind, name = name, text = text, count = 0, nearest = math.huge, insts = {}}
+					map[key] = g
+					table.insert(list, g)
+				end
+				g.count = g.count + 1
+				if #g.insts < 40 then table.insert(g.insts, d) end
+				if root then g.nearest = math.min(g.nearest, (pos - root.Position).Magnitude) end
+			end
+			if i % 4000 == 0 then task.wait() end
+		end
+		table.sort(list, function(a, b) return a.count > b.count end)
+		while #list > 60 do table.remove(list) end
+		for _, g in ipairs(list) do
+			g.risky = isRisky(g.name .. " " .. g.text)
+			g.include = not g.risky
+		end
+		D.groups = list
+		D.scanning = false
+		if onDone then pcall(onDone) end
+	end)
+end
+
+local function groupTarget(g)
+	local root = UI.getRoot()
+	if not root then return nil end
+	local best, bestD = nil, math.huge
+	for _, inst in ipairs(g.insts) do
+		if inst.Parent and inst:IsDescendantOf(Workspace) then
+			local p
+			if g.kind == "T" then
+				local h = inst:FindFirstChild("Handle") or inst:FindFirstChildWhichIsA("BasePart")
+				p = h and h.Position
+			else
+				p = instPos(inst.Parent)
+			end
+			if p then
+				local d = (p - root.Position).Magnitude
+				if d < bestD then best, bestD = {inst = inst, pos = p}, d end
+			end
+		end
+	end
+	return best
+end
+
+local function fireGroup(g, inst, root)
+	if g.kind == "P" then
+		if UI.firePrompt then UI.firePrompt(inst) end
+	elseif g.kind == "C" then
+		if type(fireclickdetector) == "function" then pcall(fireclickdetector, inst) end
+	elseif g.kind == "T" then
+		local h = inst:FindFirstChild("Handle") or inst:FindFirstChildWhichIsA("BasePart")
+		if h and type(firetouchinterest) == "function" then
+			pcall(function()
+				firetouchinterest(h, root, 0)
+				firetouchinterest(h, root, 1)
+			end)
+		end
+	end
+end
+
+function UI.discTest(onProgress)
+	local D = UI._disc
+	if D.testing then return end
+	if state.farmOn or state.routeRunning or state.macroPlaying then
+		sendNotification("ฟาร์มอัจฉริยะ", "ปิด Auto Farm / Route / Macro ก่อนทดสอบ", Color3.fromRGB(255, 160, 0))
+		return
+	end
+	if not UI.mainStatValue() then
+		sendNotification("ฟาร์มอัจฉริยะ", "เกมนี้ไม่มีค่าเงิน/stat ให้วัด (ดูในแท็บ Earn) • ยังสแกนได้แต่วัดผลไม่ได้", Color3.fromRGB(255, 80, 80))
+		return
+	end
+	local root = UI.getRoot()
+	if not root then return end
+	local cand = {}
+	for _, g in ipairs(D.groups) do
+		if g.include and #cand < 15 then table.insert(cand, g) end
+	end
+	if #cand == 0 then
+		sendNotification("ฟาร์มอัจฉริยะ", "ไม่มีรายการให้ทดสอบ • กดสแกนก่อน หรือแตะรายการเพื่อเลือก", Color3.fromRGB(255, 160, 0))
+		return
+	end
+	D.testing = true
+	D.token = D.token + 1
+	local my = D.token
+	local function alive() return scriptAlive and D.testing and D.token == my end
+	local startCF = root.CFrame
+	task.spawn(function()
+		for gi, g in ipairs(cand) do
+			if not alive() then break end
+			D.progress = string.format("ทดสอบ %d/%d: %s", gi, #cand, g.name)
+			if onProgress then pcall(onProgress) end
+			g.gain, g.time, g.tries, g.bad = 0, 0, 0, false
+			for _ = 1, 2 do
+				if not alive() then break end
+				local tg = groupTarget(g)
+				root = UI.getRoot()
+				if not tg or not root then break end
+				local tStart = os.clock()
+				if UI._undo then UI._undo.skipUntil = os.clock() + 3 end
+				root.AssemblyLinearVelocity = Vector3.zero
+				root.CFrame = CFrame.new(tg.pos + Vector3.new(0, 3, 2))
+				task.wait(0.5)
+				local before = UI.mainStatValue() or 0
+				fireGroup(g, tg.inst, root)
+				local t0, changedAt = os.clock(), nil
+				while alive() and os.clock() - t0 < 3 do
+					local v = UI.mainStatValue()
+					if v and v ~= before and not changedAt then changedAt = os.clock() end
+					if changedAt and os.clock() - changedAt > 0.6 then break end
+					task.wait(0.2)
+				end
+				local d = (UI.mainStatValue() or before) - before
+				g.gain = g.gain + d
+				g.time = g.time + (os.clock() - tStart) + 1
+				g.tries = g.tries + 1
+				if d < 0 then g.bad = true break end
+			end
+			g.tested = true
+			g.rate = (g.time > 0) and (g.gain / g.time) or 0
+			if onProgress then pcall(onProgress) end
+		end
+		root = UI.getRoot()
+		if root then
+			if UI._undo then UI._undo.skipUntil = os.clock() + 3 end
+			root.AssemblyLinearVelocity = Vector3.zero
+			root.CFrame = startCF
+		end
+		local good = 0
+		for _, g in ipairs(cand) do if g.tested and (g.gain or 0) > 0 then good = good + 1 end end
+		D.testing = false
+		D.progress = string.format("ทดสอบเสร็จ • ทำเงินได้ %d จาก %d รายการ", good, #cand)
+		sendNotification("🧠 ฟาร์มอัจฉริยะ", D.progress, UI.accent())
+		if onProgress then pcall(onProgress) end
+	end)
+end
+
+function UI.discBuildLoop()
+	local D = UI._disc
+	local best = {}
+	for _, g in ipairs(D.groups) do
+		if g.tested and (g.gain or 0) > 0 and not g.bad then table.insert(best, g) end
+	end
+	table.sort(best, function(a, b) return (a.rate or 0) > (b.rate or 0) end)
+	if #best == 0 then
+		sendNotification("ฟาร์มอัจฉริยะ", "ยังไม่มีรายการที่ทำเงินได้ • กดทดสอบก่อน", Color3.fromRGB(255, 160, 0))
+		return
+	end
+	local steps = {}
+	local mode = state.discMode or "วาร์ป"
+	for i = 1, math.min(3, #best) do
+		local g = best[i]
+		if g.kind == "T" then
+			table.insert(steps, {key = "collect", name = g.name, range = 60, sec = 3})
+		else
+			table.insert(steps, {key = "goto_obj", name = g.name, mode = mode})
+			if g.kind == "P" then
+				table.insert(steps, {key = "interact", name = g.name, count = 1, range = 20})
+			else
+				table.insert(steps, {key = "click", name = g.name, count = 1, range = 32})
+			end
+			table.insert(steps, {key = "wait", sec = 1})
+		end
+	end
+	if type(state.farmFlows) ~= "table" then state.farmFlows = {} end
+	table.insert(state.farmFlows, {name = "ฟาร์มอัจฉริยะ " .. os.date("%H:%M"), loops = 0, steps = steps})
+	state.farmSelected = #state.farmFlows
+	sendNotification("🧠 สร้างลูปแล้ว", string.format("ใช้ %d อย่างที่ทำเงินดีสุด • ตรวจแล้วกดบันทึก", math.min(3, #best)), UI.accent())
+	if UI.rebuildFarmList then pcall(UI.rebuildFarmList) end
+	if UI.openFarmEditor then pcall(UI.openFarmEditor, #state.farmFlows) end
+end
+
+function UI.openDiscover()
+	closeOld("Phumipad_Discover")
+	local D = UI._disc
+	local w = UI.window("Phumipad_Discover", "ฟาร์มอัจฉริยะ", "🧠", 350)
+	local status = addSectionLabel(w.content, "")
+	status.TextWrapped = true
+	status.AutomaticSize = Enum.AutomaticSize.Y
+	local refresh
+	UI.buttonPair(w.content, "🔍 สแกนแมพ", "primary", function()
+		if D.testing then return end
+		status.Text = "กำลังสแกน..."
+		UI.discScan(function() if refresh then refresh() end end)
+	end, "🧪 ทดสอบหาเงิน", "ghost", function()
+		if D.testing then
+			D.testing = false
+			D.progress = "หยุดทดสอบแล้ว"
+			if refresh then refresh() end
+			return
+		end
+		UI.discTest(function() if refresh then refresh() end end)
+		if refresh then refresh() end
+	end)
+	local modeLbl = addSectionLabel(w.content, "ลูปที่สร้าง ให้ไปแต่ละที่แบบ: " .. tostring(state.discMode or "วาร์ป"))
+	addPresetChips(w.content, {"วาร์ป", "เดิน"}, function(v)
+		state.discMode = v
+		modeLbl.Text = "ลูปที่สร้าง ให้ไปแต่ละที่แบบ: " .. v
+	end)
+	local cam = Workspace.CurrentCamera
+	local list = scrollBox(w.content, cam and math.clamp(cam.ViewportSize.Y - 430, 120, 320) or 220)
+	UI.button(w.content, "🏭  สร้างลูปจากผลที่ดีที่สุด", "primary", function() UI.discBuildLoop() end)
+	UI.hintLabel(w.content, "แตะรายการเพื่อเลือก/ไม่เลือกทดสอบ • ⚠ = ชื่อเสี่ยง (ซื้อ/วาร์ป/รีเซ็ต ฯลฯ) ไม่ทดสอบให้ถ้าไม่เลือกเอง • ระหว่างทดสอบตัวละครจะวาร์ปไปลองกดทีละอย่าง แล้วกลับจุดเดิม • ถ้าเกมมีรายได้อัตโนมัติ ผลอาจคลาดเคลื่อน")
+
+	refresh = function()
+		if not list.Parent then return end
+		local pos = list.CanvasPosition
+		UI.clearChildren(list)
+		if D.scanning then
+			status.Text = "กำลังสแกน..."
+		elseif D.testing then
+			status.Text = "🧪 " .. tostring(D.progress or "") .. "  (กด 'ทดสอบหาเงิน' อีกครั้งเพื่อหยุด)"
+		elseif #D.groups == 0 then
+			status.Text = "กด 'สแกนแมพ' เพื่อหาสิ่งที่กดได้ทั้งหมดในแมพ"
+		else
+			status.Text = (D.progress and (D.progress .. " • ") or "") .. string.format("พบ %d กลุ่ม", #D.groups)
+		end
+		local icon = {P = "🤝", C = "🖱", T = "🧲"}
+		for i, g in ipairs(D.groups) do
+			local row, stroke = UI.card(list, 46)
+			row.LayoutOrder = i
+			row:SetAttribute("PPNoCompact", true)
+			if g.include then stroke.Color = UI.accent(); stroke.Transparency = 0.1 end
+			local t = Instance.new("TextLabel")
+			t.Size = UDim2.new(1, -16, 0, 20)
+			t.Position = UDim2.new(0, 10, 0, 4)
+			t.BackgroundTransparency = 1
+			t.Text = (g.include and "✓ " or "✕ ") .. icon[g.kind] .. " " .. g.name .. (g.risky and "  ⚠" or "")
+			t.Font = Enum.Font.GothamBold
+			t.TextSize = 12.5
+			t.TextXAlignment = Enum.TextXAlignment.Left
+			t.TextTruncate = Enum.TextTruncate.AtEnd
+			t.Parent = row
+			UI.bind(t, "TextColor3", "text")
+			local s = Instance.new("TextLabel")
+			s.Size = UDim2.new(1, -16, 0, 16)
+			s.Position = UDim2.new(0, 10, 0, 24)
+			s.BackgroundTransparency = 1
+			local res = ""
+			if g.tested then
+				if g.bad then res = " • ❌ เสียเงิน " .. signed(g.gain)
+				elseif (g.gain or 0) > 0 then res = string.format(" • ✅ %s (%s/วิ)", signed(g.gain), fmtNum(math.floor((g.rate or 0) * 10) / 10))
+				else res = " • ไม่มีผล" end
+			end
+			s.Text = string.format("×%d • ใกล้สุด %s m%s%s", g.count, g.nearest < math.huge and tostring(math.floor(g.nearest)) or "?",
+				(g.text ~= "" and g.text ~= " ") and (" • " .. g.text) or "", res)
+			s.Font = Enum.Font.GothamMedium
+			s.TextSize = 10.5
+			s.TextXAlignment = Enum.TextXAlignment.Left
+			s.TextTruncate = Enum.TextTruncate.AtEnd
+			s.Parent = row
+			UI.bind(s, "TextColor3", "sub")
+			local b = Instance.new("TextButton")
+			b.Size = UDim2.new(1, 0, 1, 0)
+			b.BackgroundTransparency = 1
+			b.Text = ""
+			b.ZIndex = 4
+			b.Parent = row
+			b.MouseButton1Click:Connect(function()
+				if D.testing then return end
+				g.include = not g.include
+				refresh()
+			end)
+		end
+		list.CanvasPosition = pos
+	end
+	refresh()
+	if #D.groups == 0 and not D.scanning then
+		status.Text = "กำลังสแกน..."
+		UI.discScan(function() if refresh then refresh() end end)
+	end
+end
+
+-- =====================================================================
+-- 3) DISCORD WEBHOOK
+-- =====================================================================
+UI._dc = {queue = {}, bars = {}}
+local function httpReq()
+	if syn and type(syn) == "table" and syn.request then return syn.request end
+	if type(request) == "function" then return request end
+	if type(http_request) == "function" then return http_request end
+	if fluxus and type(fluxus) == "table" and fluxus.request then return fluxus.request end
+	return nil
+end
+local function validHook(url)
+	url = tostring(url or "")
+	return string.match(url, "^https://discord%.com/api/webhooks/%d+/[%w%-_]+") ~= nil
+		or string.match(url, "^https://discordapp%.com/api/webhooks/%d+/[%w%-_]+") ~= nil
+		or string.match(url, "^https://ptb%.discord%.com/api/webhooks/%d+/[%w%-_]+") ~= nil
+		or string.match(url, "^https://canary%.discord%.com/api/webhooks/%d+/[%w%-_]+") ~= nil
+end
+UI.dcValid = validHook
+function UI.dcMask(url)
+	url = tostring(url or "")
+	if url == "" then return "" end
+	return "…webhooks/•••" .. string.sub(url, -4)
+end
+local function c3int(c)
+	return math.floor(c.R * 255) * 65536 + math.floor(c.G * 255) * 256 + math.floor(c.B * 255)
+end
+local function who()
+	if state.streamerMode then return "(ซ่อนชื่อ)" end
+	return string.format("%s (@%s)", player.DisplayName, player.Name)
+end
+local function gameName()
+	return ((state.placeName or "") ~= "") and state.placeName or ("PlaceId " .. game.PlaceId)
+end
+
+local function rawSend(payload)
+	local req = httpReq()
+	if not req then return false, "executor ไม่รองรับการส่ง HTTP" end
+	local ok, res = pcall(req, {
+		Url = state.discordUrl, Method = "POST",
+		Headers = {["Content-Type"] = "application/json"},
+		Body = HttpService:JSONEncode(payload)
+	})
+	if not ok then return false, tostring(res) end
+	local code = type(res) == "table" and (res.StatusCode or res.status_code) or 0
+	if code == 0 or (code >= 200 and code < 300) then return true end
+	return false, "Discord ตอบกลับ " .. tostring(code)
+end
+
+function UI.dcSend(title, desc, color, fields, opts)
+	opts = opts or {}
+	if not opts.force and not state.discordOn then return false end
+	if not validHook(state.discordUrl) then return false end
+	local payload = {
+		username = "Phumipad Pro",
+		embeds = {{
+			title = title,
+			description = desc,
+			color = c3int(color or UI.accent()),
+			fields = fields,
+			footer = {text = who() .. " • " .. gameName()},
+			timestamp = DateTime.now():ToIsoDate()
+		}}
+	}
+	if opts.now then return rawSend(payload) end
+	local Q = UI._dc.queue
+	if #Q < 20 then table.insert(Q, payload) end
+	return true
+end
+task.spawn(function()
+	local Q = UI._dc.queue
+	while scriptAlive do
+		if #Q > 0 then
+			local p = table.remove(Q, 1)
+			local ok, err = rawSend(p)
+			if not ok and not UI._dc.warned then
+				UI._dc.warned = true
+				sendNotification("Discord", "ส่งไม่สำเร็จ: " .. tostring(err), Color3.fromRGB(255, 80, 80))
+			end
+			task.wait(2.5)
+		else
+			task.wait(0.5)
+		end
+	end
+end)
+
+function UI.dcReportFields()
+	local E = UI.earn
+	local fields = {}
+	local src = E and E.mainSource and E.mainSource()
+	if src and E.rates then
+		local cur, gain, perH, recent = E.rates(src)
+		table.insert(fields, {name = "💰 " .. src.name, value = fmtNum(cur), inline = true})
+		table.insert(fields, {name = "📈 ได้มาแล้ว", value = signed(gain), inline = true})
+		table.insert(fields, {name = "⏱ ต่อชั่วโมง", value = (recent or perH) and (fmtNum(recent or perH) .. "/ชม.") or "—", inline = true})
+	end
+	local bars = UI._dc.bars
+	if #bars > 0 then
+		local maxV = 0
+		for _, v in ipairs(bars) do maxV = math.max(maxV, v) end
+		local lines = {}
+		for i, v in ipairs(bars) do
+			local n = maxV > 0 and math.floor(v / maxV * 12 + 0.5) or 0
+			table.insert(lines, string.format("%s %s %s", i == #bars and "ล่าสุด" or ("-" .. (#bars - i)), string.rep("█", n) .. string.rep("░", 12 - n), signed(v)))
+		end
+		table.insert(fields, {name = "📊 รายได้แต่ละช่วง", value = "```" .. table.concat(lines, "\n") .. "```", inline = false})
+	end
+	local farm = "หยุด"
+	if state.farmOn and UI._farm and UI._farm.flow then
+		farm = string.format("▶ %s (รอบ %d)", tostring(UI._farm.flow.name), UI._farm.loop or 1)
+	end
+	table.insert(fields, {name = "🏭 Auto Farm", value = farm, inline = true})
+	table.insert(fields, {name = "🌐 เซิร์ฟ", value = string.format("%d/%d คน • Ping %s ms", #Players:GetPlayers(), Players.MaxPlayers, tostring(readPingMs() or "?")), inline = true})
+	table.insert(fields, {name = "🕐 เล่นมาแล้ว", value = fmtTime(os.clock() - UI.sessionStart), inline = true})
+	return fields
+end
+function UI.dcReport(force)
+	return UI.dcSend("📋 รายงานสถานะ", nil, UI.accent(), UI.dcReportFields(), {force = force})
+end
+
+-- เหตุการณ์ต่างๆ
+task.spawn(function()
+	local lastNotif = nil
+	local lastFarm, lastGoal = state.farmOn, false
+	local nextReport = os.clock() + 60
+	local lastBarVal = nil
+	while scriptAlive do
+		task.wait(1)
+		local E = UI.earn
+		-- เก็บรายได้แต่ละช่วงไว้ทำกราฟ
+		local v = UI.mainStatValue()
+		local now = os.clock()
+		if state.discordOn and now >= nextReport then
+			local every = math.clamp(tonumber(state.discordEvery) or 30, 5, 720) * 60
+			if lastBarVal and v then
+				table.insert(UI._dc.bars, v - lastBarVal)
+				while #UI._dc.bars > 6 do table.remove(UI._dc.bars, 1) end
+			end
+			if lastBarVal then UI.dcReport() end
+			lastBarVal = v
+			nextReport = now + every
+		elseif not state.discordOn then
+			lastBarVal, nextReport = v, now + 60
+		end
+		-- แจ้งเตือนแอดมิน (อ่านจากประวัติแจ้งเตือน)
+		local top = type(state._notifLog) == "table" and state._notifLog[1] or nil
+		if top and top ~= lastNotif then
+			if lastNotif ~= nil and state.discordOn and state.discordAdmin ~= false and string.find(top.title, "แอดมิน", 1, true) then
+				UI.dcSend("⚠ " .. top.title, top.msg, Color3.fromRGB(255, 80, 80))
+			end
+			lastNotif = top
+		end
+		-- ฟาร์มหยุด
+		if lastFarm and not state.farmOn and state.discordOn and state.discordFarm ~= false then
+			UI.dcSend("⏹ Auto Farm หยุดแล้ว", nil, Color3.fromRGB(255, 160, 0), UI.dcReportFields())
+		end
+		lastFarm = state.farmOn
+		-- ถึงเป้า
+		local goal = E and E.goalHit == true
+		if goal and not lastGoal and state.discordOn and state.discordGoal ~= false then
+			UI.dcSend("🎯 ถึงเป้ารายได้แล้ว!", nil, Color3.fromRGB(0, 230, 140), UI.dcReportFields())
+		end
+		lastGoal = goal
+	end
+end)
+local function hookDeath(char)
+	local hum = char and char:WaitForChild("Humanoid", 10)
+	if not hum then return end
+	hum.Died:Connect(function()
+		if state.discordOn and state.discordDeath ~= false then
+			UI.dcSend("💀 ตัวละครตาย", nil, Color3.fromRGB(150, 150, 170))
+		end
+	end)
+end
+if player.Character then task.spawn(hookDeath, player.Character) end
+UI._dcCharConn = player.CharacterAdded:Connect(hookDeath)
+UI._dcErrConn = GuiService.ErrorMessageChanged:Connect(function(msg)
+	if scriptAlive and state.discordOn and state.discordKick ~= false and tostring(msg or "") ~= "" then
+		UI.dcSend("🔌 หลุดจากเซิร์ฟ / โดนเตะ", tostring(msg), Color3.fromRGB(255, 60, 60), UI.dcReportFields(), {now = true})
+	end
+end)
+
+-- =====================================================================
+-- 6) HUD BUILDER: วิดเจ็ตลากวางได้
+-- =====================================================================
+UI.HUD_WIDGETS = {
+	{key = "income", label = "💰 รายได้"},
+	{key = "farm", label = "🏭 สถานะฟาร์ม"},
+	{key = "net", label = "📶 Ping / FPS"},
+	{key = "clock", label = "🕐 เวลา + เวลาเล่น"},
+	{key = "goal", label = "🎯 เป้ารายได้"},
+	{key = "near", label = "👥 คนใกล้ตัว"},
+	{key = "pos", label = "📍 พิกัด"},
+	{key = "server", label = "🌐 เซิร์ฟ"}
+}
+function UI.hudCfg()
+	if type(state.hudCfg) ~= "table" then state.hudCfg = {} end
+	local c = state.hudCfg
+	if type(c.w) ~= "table" then c.w = {} end
+	c.alpha = math.clamp(tonumber(c.alpha) or 35, 1, 100)
+	c.scale = math.clamp(tonumber(c.scale) or 100, 50, 200)
+	return c
+end
+local function widgetText(key)
+	local E = UI.earn
+	if key == "income" then
+		local src = E and E.mainSource and E.mainSource()
+		if not src then return "<b>💰 รายได้</b>\nไม่พบค่าเงินในเกมนี้" end
+		local cur, gain, perH, recent = E.rates(src)
+		local r = recent or perH
+		return string.format("<b>💰 %s  %s</b>\n%s • %s", UI.esc(src.name), fmtNum(cur), signed(gain), r and (fmtNum(r) .. "/ชม.") or "กำลังคำนวณ...")
+	elseif key == "farm" then
+		local t = UI.farmStatusText and UI.farmStatusText() or "—"
+		return "<b>🏭 ฟาร์ม</b>\n" .. UI.esc((string.split(t, "\n"))[1] or t)
+	elseif key == "net" then
+		local ping = readPingMs()
+		local fps = UI._fpsMeter.fps
+		local pc = (ping and ping > 250) and "#FF5A6E" or "#00E68C"
+		local fc = (fps < 30) and "#FF5A6E" or "#00E68C"
+		return string.format("<b>📶 Ping</b> <font color=\"%s\">%s ms</font>   <b>FPS</b> <font color=\"%s\">%d</font>", pc, tostring(ping or "?"), fc, fps)
+	elseif key == "clock" then
+		return string.format("<b>🕐 %s</b>\nเล่นมา %s", os.date("%H:%M:%S"), fmtTime(os.clock() - UI.sessionStart))
+	elseif key == "goal" then
+		local goal = tonumber(state.earnGoal) or 0
+		local src = E and E.mainSource and E.mainSource()
+		if goal <= 0 or not src then return "<b>🎯 เป้ารายได้</b>\nยังไม่ตั้งเป้า (แท็บ Earn)" end
+		local _, gain = E.rates(src)
+		local r = math.clamp((gain or 0) / goal, 0, 1)
+		local n = math.floor(r * 12 + 0.5)
+		return string.format("<b>🎯 เป้า %s</b>  %d%%\n<font color=\"#00E68C\">%s</font><font color=\"#5A6478\">%s</font>", fmtNum(goal), math.floor(r * 100),
+			string.rep("▰", n), string.rep("▱", 12 - n))
+	elseif key == "near" then
+		local root = UI.getRoot()
+		local list = {}
+		if root then
+			for _, p in ipairs(Players:GetPlayers()) do
+				local r = p ~= player and p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+				if r then table.insert(list, {n = p.DisplayName, d = (r.Position - root.Position).Magnitude}) end
+			end
+		end
+		table.sort(list, function(a, b) return a.d < b.d end)
+		local lines = {"<b>👥 คนใกล้ตัว</b>"}
+		for i = 1, math.min(3, #list) do
+			table.insert(lines, string.format("%s  <font color=\"#8FA0C0\">%dm</font>", UI.esc(list[i].n), math.floor(list[i].d)))
+		end
+		if #list == 0 then table.insert(lines, "ไม่มีใคร") end
+		return table.concat(lines, "\n")
+	elseif key == "pos" then
+		local root = UI.getRoot()
+		if not root then return "<b>📍</b> —" end
+		local p = root.Position
+		return string.format("<b>📍</b> %.0f, %.0f, %.0f", p.X, p.Y, p.Z)
+	elseif key == "server" then
+		return string.format("<b>🌐 %d/%d คน</b>\nเซิร์ฟเปิดมา %s", #Players:GetPlayers(), Players.MaxPlayers, fmtTime(Workspace.DistributedGameTime))
+	end
+	return ""
+end
+
+UI._hud = {}
+function UI.applyHud()
+	local H = UI._hud
+	H.token = (H.token or 0) + 1
+	local my = H.token
+	if H.gui then pcall(function() H.gui:Destroy() end) end
+	H.gui = nil
+	if H.fpsOn then UI.fpsMeter(false); H.fpsOn = false end
+	local cfg = UI.hudCfg()
+	if not cfg.on then return end
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "Phumipad_HUD"
+	gui.ResetOnSpawn = false
+	gui.DisplayOrder = 13
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	safeParentGui(gui)
+	H.gui = gui
+	local frames = {}
+	local n = 0
+	for _, def in ipairs(UI.HUD_WIDGETS) do
+		local wc = cfg.w[def.key]
+		if type(wc) == "table" and wc.on then
+			n = n + 1
+			local f = Instance.new("Frame")
+			f.Name = def.key
+			f.AutomaticSize = Enum.AutomaticSize.XY
+			f.Size = UDim2.new(0, 0, 0, 0)
+			f.BackgroundColor3 = Color3.fromRGB(10, 14, 24)
+			f.BackgroundTransparency = 1 - (cfg.alpha / 100) * 0.9
+			f.Active = true
+			if tonumber(wc.x) and tonumber(wc.y) then
+				f.Position = UDim2.new(0, wc.x, 0, wc.y)
+			else
+				f.Position = UDim2.new(0, 12, 0, 110 + (n - 1) * 56)
+			end
+			f.Parent = gui
+			Instance.new("UICorner", f).CornerRadius = UDim.new(0, 10)
+			local st = Instance.new("UIStroke")
+			st.Color = UI.accent()
+			st.Transparency = 0.45
+			st.Thickness = 1
+			st.Parent = f
+			local pad = Instance.new("UIPadding")
+			pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 9), UDim.new(0, 9)
+			pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 5), UDim.new(0, 5)
+			pad.Parent = f
+			local sc = Instance.new("UIScale")
+			sc.Scale = cfg.scale / 100
+			sc.Parent = f
+			local t = Instance.new("TextLabel")
+			t.AutomaticSize = Enum.AutomaticSize.XY
+			t.Size = UDim2.new(0, 0, 0, 0)
+			t.BackgroundTransparency = 1
+			t.RichText = true
+			t.Font = Enum.Font.GothamMedium
+			t.TextSize = 12
+			t.TextColor3 = Color3.fromRGB(235, 242, 255)
+			t.TextStrokeTransparency = 0.6
+			t.TextXAlignment = Enum.TextXAlignment.Left
+			t.Text = def.label
+			t.Parent = f
+			makeDraggable(f, f)
+			frames[def.key] = {f = f, t = t, st = st}
+			if def.key == "net" and not H.fpsOn then
+				UI.fpsMeter(true)
+				H.fpsOn = true
+			end
+		end
+	end
+	if n == 0 then
+		sendNotification("HUD", "ยังไม่ได้เลือกวิดเจ็ต • เปิดวิดเจ็ตที่ต้องการในหมวด HUD", Color3.fromRGB(255, 160, 0))
+	end
+	task.spawn(function()
+		local tick = 0
+		while scriptAlive and H.token == my and gui.Parent do
+			for key, o in pairs(frames) do
+				local ok, txt = pcall(widgetText, key)
+				if ok then o.t.Text = txt end
+				o.st.Color = UI.accent()
+			end
+			tick = tick + 1
+			if tick % 4 == 0 then
+				-- จำตำแหน่งหลังลาก
+				for key, o in pairs(frames) do
+					local wc = cfg.w[key]
+					if wc then wc.x, wc.y = o.f.Position.X.Offset, o.f.Position.Y.Offset end
+				end
+			end
+			task.wait(0.5)
+		end
+	end)
+end
+function UI.hudResetPos()
+	local cfg = UI.hudCfg()
+	for _, wc in pairs(cfg.w) do
+		if type(wc) == "table" then wc.x, wc.y = nil, nil end
+	end
+	UI.applyHud()
 end
 end
 
@@ -10452,6 +12098,87 @@ for k, v in pairs({
 	["ใช้ชื่อนี้ใน Auto Farm"] = "Use name in Auto Farm"
 }) do UI.I18N[k] = v end
 
+-- ---------- v3.14: คำอธิบาย + คำแปล ----------
+UI.INFO["อัดฟาร์ม (เล่นเองแล้วแปลงเป็นลูป)"] = {use = "เปิดแล้วเล่นตามปกติ: เดินไปกดปุ่ม (E) คลิกวัตถุ ถือและใช้เครื่องมือ พอปิดสวิตช์ จะได้ลูป Auto Farm ใหม่พร้อมเปิดหน้าต่างให้ตรวจ/แก้",
+	how = "จดตำแหน่งที่ยืนตอนทำแต่ละอย่าง (ถ้าย้ายเกิน 10 studs) + ชื่อปุ่ม/วัตถุ/เครื่องมือ + ช่วงที่ยืนรอเกิน 1.5 วิ • กดซ้ำๆ ที่เดิมจะรวมเป็นขั้นเดียวแบบ ×จำนวนครั้ง • เพิ่มขั้นกลับจุดเริ่มต้นให้ลูปวนได้",
+	note = "จดการเก็บของด้วยการเดินชนไม่ได้ ให้เพิ่มขั้น 'เก็บของ' เองในหน้าต่างแก้ไข • สูงสุด 60 ขั้น"}
+UI.INFO["ใช้ Pathfinding ตอนเดิน (Farm / Route / แตะเดิน)"] = {use = "เปิดไว้ (ค่าเริ่มต้น) ทุกระบบที่สั่งให้เดินจะหาทางอ้อมกำแพง ขึ้นบันได และกระโดดข้ามสิ่งกีดขวางเอง",
+	how = "ใช้ PathfindingService ของ Roblox คำนวณเส้นทาง แล้วเดินทีละจุด ถ้าติดหรือทางถูกบังจะคำนวณใหม่ (สูงสุด 4 ครั้ง)",
+	note = "ปิด = เดินเป็นเส้นตรงแบบเดิม • บางเกมที่แมพซับซ้อนมากอาจหาทางไม่ได้ จะเดินตรงแทน"}
+UI.INFO["แตะพื้นเพื่อเดินไป (หาทางเอง)"] = {use = "แตะ (มือถือ) หรือคลิก (PC) ที่พื้น ตัวละครจะเดินไปเองแบบหาทาง แตะจุดใหม่ระหว่างทางเพื่อเปลี่ยนเป้าหมาย",
+	how = "ใช้การแตะสั้นๆ (ลากหมุนกล้องไม่นับ) ยิง Raycast หาจุดที่แตะ แล้วเรียกระบบ Pathfinding",
+	note = "ชนกับ Click Delete / Inspector / ไม้บรรทัด / Auto Farm / Route / Macro (เปิดอันหนึ่ง อีกอันปิดให้)"}
+UI.INFO["เริ่มอัตโนมัติเมื่อเข้าเกมนี้"] = {use = "เลือกชุดเมนูและ/หรือลูปฟาร์มด้านล่าง ทุกครั้งที่รันสคริปต์ในเกมนี้จะเปิดให้เองหลังรอตามเวลาที่ตั้ง",
+	how = "รอตัวละครเกิดก่อน แล้วเปิดชุดเมนู จากนั้นเลือกลูปและเปิด Auto Farm • ตั้งค่าแยกเกมอยู่แล้ว เกมอื่นไม่โดนด้วย",
+	note = "ใช้คู่กับ 'รันสคริปต์ซ้ำหลังย้ายเซิร์ฟ' = ย้ายเซิร์ฟแล้วทำงานต่อเองทันที"}
+UI.INFO["คลังเกม (นำเข้าจากเกมอื่น)"] = {use = "แสดงทุกเกมที่เคยรันสคริปต์ แตะเลือกเกม แล้วกดนำเข้าลูปฟาร์ม / จุดวาร์ป / ชุดเมนู / กฎ มาใช้ในเกมนี้",
+	how = "อ่านไฟล์ config ของเกมอื่นในโฟลเดอร์ PhumipadPro • นำเข้าเป็นการเพิ่มต่อท้าย ไม่ลบของเดิม • ลูปที่ใช้จุดวาร์ปจะแปลงเป็นพิกัดจริงให้",
+	note = "ต้องใช้ executor ที่มี listfiles • ลบข้อมูลเกมที่ไม่เล่นแล้วได้ (แตะ 2 ครั้ง)"}
+for k, v in pairs({
+	["อัดฟาร์ม (เล่นเองแล้วแปลงเป็นลูป)"] = "Record farm (play, then convert)",
+	["เดินอ้อมสิ่งกีดขวาง (Pathfinding)"] = "Smart walking (Pathfinding)",
+	["ใช้ Pathfinding ตอนเดิน (Farm / Route / แตะเดิน)"] = "Use pathfinding when walking",
+	["แสดงเส้นทางบนพื้น"] = "Show path on ground",
+	["แตะพื้นเพื่อเดินไป (หาทางเอง)"] = "Tap to walk (auto path)",
+	["⟳ อัปเดตรายการจุด"] = "⟳ Refresh spots",
+	["⏹ หยุดเดิน"] = "⏹ Stop walking",
+	["โปรไฟล์เกม (เริ่มอัตโนมัติ + คลังเกม)"] = "Game profile (auto start + library)",
+	["เริ่มอัตโนมัติเมื่อเข้าเกมนี้"] = "Auto start in this game",
+	["รอก่อนเริ่ม (วินาที)"] = "Start delay (sec)",
+	["คลังเกม (นำเข้าจากเกมอื่น)"] = "Game library (import)",
+	["นำเข้าลูปฟาร์ม"] = "Import farm loops",
+	["นำเข้าจุดวาร์ป"] = "Import waypoints",
+	["นำเข้าชุดเมนู"] = "Import presets",
+	["นำเข้ากฎ"] = "Import rules",
+	["🗑  ลบข้อมูลของเกมที่เลือก"] = "🗑  Delete selected game data",
+	["📌  ใช้ตำแหน่งที่ยืนอยู่ตอนนี้"] = "📌  Use my current position",
+	["เดิน (หาทาง)"] = "Walk (path)"
+}) do UI.I18N[k] = v end
+
+-- ---------- v3.15: คำอธิบาย + คำแปล ----------
+UI.INFO["เปิดฟาร์มอัจฉริยะ (สแกน • ทดสอบ • สร้างลูป)"] = {use = "กดสแกน ระบบจะหาทุกอย่างที่กด/คลิก/เก็บได้ในแมพ แล้วกดทดสอบ ตัวละครจะวาร์ปไปลองทีละอย่าง (สูงสุด 15 อย่าง ๆ ละ 2 ครั้ง) วัดว่าเงินขึ้นเท่าไร สุดท้ายกด 'สร้างลูป' ได้ลูปจาก 3 อย่างที่คุ้มสุด",
+	how = "วัดจากค่าเงินหลักในแท็บ Earn ก่อน-หลังกด 3 วินาที • อันที่ทำให้เงินลดจะถูกทำเครื่องหมาย ❌ และไม่ใช้ • ชื่อที่ดูเสี่ยง (ซื้อ วาร์ป รีเซ็ต อัปเกรด ฯลฯ) จะไม่ถูกทดสอบเว้นแต่เลือกเอง",
+	note = "ต้องปิด Auto Farm / Route / Macro ก่อน • เกมที่มีรายได้ไหลเข้าเองตลอด ผลจะคลาดเคลื่อน • กดทดสอบซ้ำเพื่อหยุด"}
+UI.INFO["จด Heatmap รายได้"] = {use = "เปิดทิ้งไว้แล้วเล่น/ฟาร์มตามปกติ ระบบจะจดว่าเงินขึ้นตอนยืนอยู่ตรงไหน สะสมเป็นแผนที่ความร้อน",
+	how = "เช็คค่าเงินหลักทุก 0.5 วิ ถ้าเพิ่มขึ้นจะบวกเข้าช่องตารางที่ยืนอยู่ (ค่าเริ่มต้นช่องละ 12 studs) เก็บสูงสุด 400 ช่อง บันทึกแยกเกม"}
+UI.INFO["แสดง Heatmap บนพื้น"] = {use = "วาดวงกลมบนพื้น 40 จุดที่ทำเงินได้ สีเขียว→เหลือง→แดง ตามรายได้ 5 อันดับแรกมีป้าย 🔥 มองทะลุกำแพง",
+	how = "อัปเดตทุก 4 วิ เมื่อมีข้อมูลใหม่ • ใช้ปุ่ม 'สร้าง Route' / 'สร้างลูปฟาร์ม' เพื่อพาไปจุดร้อนอัตโนมัติ"}
+UI.INFO["ส่งแจ้งเตือนเข้า Discord"] = {use = "ใส่ Webhook URL ของห้อง Discord คุณก่อน แล้วเปิดสวิตช์ จะได้รายงานรายได้ตามเวลาที่ตั้ง และแจ้งเตือนเหตุการณ์ที่เลือกไว้",
+	how = "รายงานมี: ค่าเงิน ได้มาแล้ว ต่อชั่วโมง กราฟรายได้แต่ละช่วง (6 ช่วงล่าสุด) สถานะฟาร์ม คนในเซิร์ฟ Ping เวลาเล่น • ส่งทีละข้อความเว้น 2.5 วิ กันโดน Discord บล็อก",
+	note = "ต้องใช้ executor ที่ส่ง HTTP ได้ (request / http_request) • ลิงก์เก็บในไฟล์ config ในเครื่องเท่านั้น"}
+UI.INFO["แสดง HUD (ลากวางได้)"] = {use = "เปิดแล้วเลือกวิดเจ็ตด้านล่าง (รายได้ ฟาร์ม Ping/FPS เวลา เป้า คนใกล้ตัว พิกัด เซิร์ฟ) ลากไปวางที่ไหนก็ได้ ตำแหน่งจะถูกจำ",
+	how = "อัปเดตทุก 0.5 วิ ปรับความทึบและขนาดได้ • ไม่ถูกปิดตอนกดปิดหมด"}
+for k, v in pairs({
+	["ฟาร์มอัจฉริยะ (หาวิธีทำเงินให้เอง)"] = "Smart farm (auto discover)",
+	["เปิดฟาร์มอัจฉริยะ (สแกน • ทดสอบ • สร้างลูป)"] = "Open smart farm (scan • test • build)",
+	["🔍 สแกนแมพ"] = "🔍 Scan map",
+	["🧪 ทดสอบหาเงิน"] = "🧪 Test for money",
+	["🏭  สร้างลูปจากผลที่ดีที่สุด"] = "🏭  Build loop from best",
+	["Heatmap รายได้ (ทำเงินตรงไหนดีสุด)"] = "Income heatmap",
+	["จด Heatmap รายได้"] = "Record income heatmap",
+	["แสดง Heatmap บนพื้น"] = "Show heatmap on ground",
+	["แสดงจุดร้อนบน Mini map"] = "Show hotspots on minimap",
+	["🔥 สร้าง Route (5 จุด)"] = "🔥 Make route (5 spots)",
+	["🏭 สร้างลูปฟาร์ม"] = "🏭 Make farm loop",
+	["ขนาดช่อง Heatmap (studs)"] = "Heatmap cell size (studs)",
+	["🗑  ล้าง Heatmap ของเกมนี้"] = "🗑  Clear heatmap",
+	["แจ้งเตือนเข้า Discord (Webhook)"] = "Discord alerts (webhook)",
+	["ส่งแจ้งเตือนเข้า Discord"] = "Send alerts to Discord",
+	["ส่งรายงานทุก (นาที)"] = "Report every (min)",
+	["ส่งทดสอบ"] = "Send test",
+	["ส่งรายงานตอนนี้"] = "Send report now",
+	["Discord: แอดมินเข้าเซิร์ฟ"] = "Discord: staff joined",
+	["Discord: ตัวละครตาย"] = "Discord: died",
+	["Discord: Auto Farm หยุด"] = "Discord: farm stopped",
+	["Discord: ถึงเป้ารายได้"] = "Discord: goal reached",
+	["Discord: หลุดเซิร์ฟ / โดนเตะ"] = "Discord: disconnected",
+	["HUD Builder (วิดเจ็ตลากวางได้)"] = "HUD Builder (draggable widgets)",
+	["แสดง HUD (ลากวางได้)"] = "Show HUD (draggable)",
+	["ความทึบพื้นหลัง HUD (%)"] = "HUD background opacity (%)",
+	["ขนาด HUD (%)"] = "HUD size (%)",
+	["↺  รีเซ็ตตำแหน่ง HUD"] = "↺  Reset HUD positions"
+}) do UI.I18N[k] = v end
+
 -- [TAB 1] MOVEMENT 🏃 (Default)  (v3.3: แบ่งหมวดพับ/กางได้)
 do -- MOVE TAB (แยก scope ลดจำนวน local ไม่ให้เกินลิมิต 200 ของ Luau)
 local movePage = registerTab("move", "Move", "🏃", true)
@@ -10862,6 +12589,53 @@ UI.filterRow(objSec, "ชื่อของที่จะหา", state.objEspF
 	state.objEspFilter = v
 	if state.objEsp then UI.applyObjectESP(true) end
 end)
+-- v3.15.1: ทางลัด Object Inspector (สวิตช์เดียวกับในแท็บ Util สถานะตรงกันเสมอ)
+do
+	local INSP = "Object Inspector (แตะวัตถุดูข้อมูล)"
+	local row, rs = UI.card(objSec, 44)
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.new(1, -80, 1, 0)
+	lbl.Position = UDim2.new(0, 14, 0, 0)
+	lbl.BackgroundTransparency = 1
+	lbl.Text = INSP
+	lbl.Font = Enum.Font.GothamMedium
+	lbl.TextSize = 13
+	lbl.TextXAlignment = Enum.TextXAlignment.Left
+	lbl.TextTruncate = Enum.TextTruncate.AtEnd
+	lbl.Parent = row
+	UI.bind(lbl, "TextColor3", "text")
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.new(1, -70, 1, 0)
+	btn.BackgroundTransparency = 1
+	btn.Text = ""
+	btn.ZIndex = 2
+	btn.Parent = row
+	local pill, render = UI.makeSwitch(row, rs, -56)
+	local shown = nil
+	local function sync()
+		local e = UI.findEntry(INSP)
+		local on = e and e.on or false
+		if on ~= shown then
+			shown = on
+			render(on, true)
+		end
+	end
+	local function toggle()
+		local e = UI.findEntry(INSP)
+		if e then pcall(e.activate) end
+		sync()
+	end
+	pill.MouseButton1Click:Connect(toggle)
+	btn.MouseButton1Click:Connect(toggle)
+	sync()
+	task.spawn(function()
+		while scriptAlive and row.Parent do
+			task.wait(0.3)
+			sync()
+		end
+	end)
+	UI.hintLabel(objSec, "ใช้คู่กัน: เปิด Inspector แล้วแตะของในเกม → กด 'ส่งไป Object ESP' ชื่อจะถูกเติมในช่องด้านบนให้เลย")
+end
 
 -- ---------- หมวด 3: FPS / ประสิทธิภาพ ----------
 local perfSec = UI.section(visualPage, "perf", "⚡", "FPS / ประสิทธิภาพ", function()
@@ -11115,6 +12889,43 @@ stBtn.MouseButton1Click:Connect(function()
 	applyScreenTime(true)
 end)
 
+-- ---------- v3.15 หมวด: HUD Builder ----------
+do
+	local hudSec = UI.section(visualPage, "visual_hud", "🧩", "HUD Builder (วิดเจ็ตลากวางได้)", function()
+		local c = UI.hudCfg()
+		if not c.on then return nil end
+		local n = 0
+		for _, wc in pairs(c.w) do if type(wc) == "table" and wc.on then n = n + 1 end end
+		return n .. " วิดเจ็ต"
+	end)
+	addToggleRow(hudSec, "แสดง HUD (ลากวางได้)", UI.hudCfg().on == true, function(_, render)
+		local c = UI.hudCfg()
+		c.on = not c.on
+		render(c.on)
+		UI.applyHud()
+	end)
+	for _, def in ipairs(UI.HUD_WIDGETS) do
+		local c = UI.hudCfg()
+		local on = type(c.w[def.key]) == "table" and c.w[def.key].on == true
+		addToggleRow(hudSec, "HUD: " .. def.label, on, function(_, render)
+			local cfg = UI.hudCfg()
+			cfg.w[def.key] = type(cfg.w[def.key]) == "table" and cfg.w[def.key] or {}
+			cfg.w[def.key].on = not cfg.w[def.key].on
+			render(cfg.w[def.key].on)
+			if cfg.on then UI.applyHud() end
+		end)
+	end
+	UI.inputRow(hudSec, "ความทึบพื้นหลัง HUD (%)", UI.hudCfg().alpha, function(v)
+		UI.hudCfg().alpha = math.clamp(math.floor(v), 1, 100)
+		if UI.hudCfg().on then UI.applyHud() end
+	end)
+	UI.inputRow(hudSec, "ขนาด HUD (%)", UI.hudCfg().scale, function(v)
+		UI.hudCfg().scale = math.clamp(math.floor(v), 50, 200)
+		if UI.hudCfg().on then UI.applyHud() end
+	end)
+	UI.button(hudSec, "↺  รีเซ็ตตำแหน่ง HUD", "ghost", function() UI.hudResetPos() end)
+	UI.hintLabel(hudSec, "เลือกวิดเจ็ตที่ต้องการ แล้วลากไปวางตรงไหนก็ได้บนจอ (จำตำแหน่งให้) • อัปเดตทุกครึ่งวินาที • ไม่บังปุ่มเกมถ้าวางมุมจอ")
+end
 UI.refreshSections()
 end
 
@@ -11553,6 +13364,17 @@ addWaypointBtn.MouseButton1Click:Connect(function()
 	sendNotification("Waypoint Added", "Created Spot " .. tostring(state.waypointCount), Color3.fromRGB(255, 175, 25))
 	adjustPanelHeight(true)
 end)
+-- v3.14: เพิ่มจุดวาร์ปจากโค้ด (ใช้ตอนนำเข้าจากคลังเกม)
+function UI.addWaypoint(name, cf)
+	state.waypointCount = state.waypointCount + 1
+	local i = state.waypointCount
+	state.savedNames[i] = name
+	state.savedPositions[i] = cf
+	createWaypointSlot(i, true)
+	adjustPanelHeight(true)
+	if UI.rebuildPathWpChips then pcall(UI.rebuildPathWpChips) end
+	return i
+end
 end
 
 -- =========================================================================
@@ -12599,6 +14421,12 @@ do
 		state.routeMode = (v == "ไป-กลับ") and "pingpong" or ((v == "สุ่มลำดับ") and "random" or "loop")
 		routeModeLbl.Text = "โหมดการวน: " .. v
 	end)
+	-- v3.14: วิธีไปแต่ละจุดของ Route
+	local routeTravelLbl = addSectionLabel(aRouteSec, "ไปแต่ละจุดแบบ: " .. ((state.routeTravel == "walk") and "เดิน (หาทาง)" or "วาร์ป"))
+	addPresetChips(aRouteSec, {"วาร์ป", "เดิน (หาทาง)"}, function(v)
+		state.routeTravel = (v == "วาร์ป") and "tp" or "walk"
+		routeTravelLbl.Text = "ไปแต่ละจุดแบบ: " .. v
+	end)
 
 
 	task.spawn(function()
@@ -12624,7 +14452,13 @@ do
 						if not state.routeRunning then break end
 						local cf = state.savedPositions[i]
 						local root = myRoot()
-						if cf and root then root.CFrame = cf end
+						if cf and root then
+							if state.routeTravel == "walk" and UI.pathWalkTo then
+								UI.pathWalkTo(cf.Position, function() return state.routeRunning end, {fallbackTp = true})
+							else
+								root.CFrame = cf
+							end
+						end
 						task.wait(math.clamp(tonumber(state.routeDelay) or 2, 0.2, 600))
 					end
 				end
@@ -13149,6 +14983,7 @@ do
 		if #state.farmFlows == 0 then
 			UI.hintLabel(farmHolder, "ยังไม่มีลูป • กดปุ่มด้านล่างเพื่อสร้าง")
 		end
+		if UI.rebuildAutoStart then pcall(UI.rebuildAutoStart) end
 	end
 	UI.rebuildFarmList()
 	UI.buttonPair(farmSec, "+ สร้างลูปใหม่", "primary", function()
@@ -13157,6 +14992,196 @@ do
 		UI.farmFromWaypoints()
 	end)
 	UI.hintLabel(farmSec, "ต่อบล็อกแบบไม่ต้องเขียนโค้ด เช่น ไปจุดวาร์ป 'ต้นไม้' → ถือขวาน → ใช้ 10 ครั้ง → ถ้ามีไม้ ≥ 50 ข้ามไปขั้นขาย → วนใหม่ • ตายระหว่างฟาร์มจะรอเกิดแล้วทำต่อ • ใช้ 🗂 Explorer ในแท็บ Tools หาชื่อวัตถุ/ปุ่มได้")
+	-- ---------- v3.14: อัดฟาร์ม ----------
+	addSectionLabel(farmSec, "🎬 อัดฟาร์ม: กดเริ่ม เล่นเองตามปกติ แล้วกดหยุด จะได้ลูปใหม่")
+	addToggleRow(farmSec, UI.FARM_REC_TOGGLE, false, function(_, render)
+		if not state.farmRecording then
+			if state.farmOn then
+				sendNotification("อัดฟาร์ม", "ปิด Auto Farm ก่อนเริ่มอัด", Color3.fromRGB(255, 160, 0))
+				render(false)
+				return
+			end
+			state.farmRecording = true
+			render(true)
+			UI.startFarmRecord()
+			sendNotification("🔴 เริ่มอัดฟาร์ม", "เดินไปกดปุ่ม (E) / คลิกวัตถุ / ถือและใช้เครื่องมือ ตามปกติ", Color3.fromRGB(255, 80, 80))
+		else
+			state.farmRecording = false
+			render(false)
+			UI.stopFarmRecord()
+		end
+		if UI.refreshSections then pcall(UI.refreshSections) end
+	end)
+	local recModeLbl = addSectionLabel(farmSec, "ตอนเล่นซ้ำ ให้ไปแต่ละจุดแบบ: " .. tostring(state.farmRecMode or "เดิน"))
+	addPresetChips(farmSec, {"เดิน", "วาร์ป"}, function(v)
+		state.farmRecMode = v
+		recModeLbl.Text = "ตอนเล่นซ้ำ ให้ไปแต่ละจุดแบบ: " .. v
+	end)
+	task.spawn(function()
+		while scriptAlive and recModeLbl.Parent do
+			if state.farmRecording then
+				recModeLbl.Text = string.format("🔴 กำลังอัด... จดแล้ว %d ขั้น", UI.frecCount())
+			elseif string.sub(recModeLbl.Text, 1, 4) == "🔴" then
+				recModeLbl.Text = "ตอนเล่นซ้ำ ให้ไปแต่ละจุดแบบ: " .. tostring(state.farmRecMode or "เดิน")
+			end
+			task.wait(0.5)
+		end
+	end)
+
+	-- ---------- v3.14 หมวด: Pathfinding ----------
+	local pathSec = UI.section(autoPage, "auto_path", "🧭", "เดินอ้อมสิ่งกีดขวาง (Pathfinding)", function()
+		if UI._path and UI._path.walking then return "กำลังเดิน" end
+		return state.pathfind ~= false and "ON" or nil
+	end)
+	addToggleRow(pathSec, "ใช้ Pathfinding ตอนเดิน (Farm / Route / แตะเดิน)", state.pathfind ~= false, function(_, render)
+		state.pathfind = not (state.pathfind ~= false)
+		render(state.pathfind)
+	end)
+	addToggleRow(pathSec, "แสดงเส้นทางบนพื้น", state.pathShow ~= false, function(_, render)
+		state.pathShow = not (state.pathShow ~= false)
+		render(state.pathShow)
+		if not state.pathShow then UI.clearPathDots() end
+	end)
+	addToggleRow(pathSec, UI.TAP_WALK_TOGGLE, false, function(_, render)
+		state.tapWalk = not state.tapWalk
+		render(state.tapWalk)
+		UI.applyTapWalk(state.tapWalk)
+		if state.tapWalk then
+			sendNotification("แตะเพื่อเดิน", UserInputService.TouchEnabled and "แตะพื้นจุดที่อยากไป ตัวละครจะหาทางเดินไปเอง" or "คลิกพื้นจุดที่อยากไป ตัวละครจะหาทางเดินไปเอง", UI.accent())
+		end
+	end)
+	do
+		local names, idxs = {}, {}
+		local wpLbl = addSectionLabel(pathSec, "เดินไปจุดวาร์ป (หาทางเอง):")
+		local chipHolder = Instance.new("Frame")
+		chipHolder.Size = UDim2.new(1, 0, 0, 0)
+		chipHolder.AutomaticSize = Enum.AutomaticSize.Y
+		chipHolder.BackgroundTransparency = 1
+		chipHolder.LayoutOrder = getOrder()
+		chipHolder.Parent = pathSec
+		local l = Instance.new("UIListLayout")
+		l.SortOrder = Enum.SortOrder.LayoutOrder
+		l.Padding = UDim.new(0, 5)
+		l.Parent = chipHolder
+		local function rebuild()
+			UI.clearChildren(chipHolder)
+			names, idxs = {}, {}
+			local keys = {}
+			for i, cf in pairs(state.savedPositions) do
+				if typeof(cf) == "CFrame" then table.insert(keys, i) end
+			end
+			table.sort(keys)
+			for _, i in ipairs(keys) do
+				table.insert(names, tostring(state.savedNames[i] or ("Spot " .. i)))
+				table.insert(idxs, i)
+			end
+			if #names == 0 then UI.hintLabel(chipHolder, "ยังไม่มีจุดวาร์ปที่บันทึกไว้") end
+			for k = 1, math.min(#names, 12), 3 do
+				local chunk = {}
+				for j = k, math.min(k + 2, #names) do table.insert(chunk, names[j]) end
+				addPresetChips(chipHolder, chunk, function(v)
+					for j, nm in ipairs(names) do
+						if nm == v then
+							local cf = state.savedPositions[idxs[j]]
+							if typeof(cf) == "CFrame" then
+								wpLbl.Text = "กำลังเดินไป: " .. v
+								task.spawn(function()
+									local ok = UI.pathWalkTo(cf.Position, nil, {maxT = 40})
+									wpLbl.Text = ok and ("ถึงแล้ว: " .. v) or "เดินไปจุดวาร์ป (หาทางเอง):"
+								end)
+							end
+						end
+					end
+				end)
+			end
+		end
+		UI.rebuildPathWpChips = rebuild
+		rebuild()
+	end
+	UI.buttonPair(pathSec, "⟳ อัปเดตรายการจุด", "ghost", function()
+		if UI.rebuildPathWpChips then UI.rebuildPathWpChips() end
+	end, "⏹ หยุดเดิน", "danger", function()
+		UI.stopPathWalk()
+	end)
+	UI.hintLabel(pathSec, "ใช้ระบบหาเส้นทางของ Roblox เดินอ้อมกำแพง ขึ้นบันได กระโดดข้ามสิ่งกีดขวาง • จุดเหลือง = จุดที่ต้องกระโดด • ถ้าหาทางไม่ได้จะเดินตรง และ Auto Farm จะวาร์ปแทนเมื่อเดินไม่ถึง")
+
+	-- ---------- v3.14 หมวด: โปรไฟล์เกม ----------
+	local profSec = UI.section(autoPage, "auto_profile", "🎮", "โปรไฟล์เกม (เริ่มอัตโนมัติ + คลังเกม)", function()
+		return state.autoStartOn and "AUTO" or nil
+	end)
+	local placeLbl = addSectionLabel(profSec, "เกมนี้: PlaceId " .. tostring(game.PlaceId))
+	task.spawn(function()
+		for _ = 1, 20 do
+			if (state.placeName or "") ~= "" then break end
+			task.wait(1)
+		end
+		if placeLbl.Parent then
+			placeLbl.Text = "เกมนี้: " .. (((state.placeName or "") ~= "") and state.placeName or ("PlaceId " .. game.PlaceId)) .. " • ค่าทั้งหมดบันทึกแยกเกมนี้อยู่แล้ว"
+		end
+	end)
+	addToggleRow(profSec, "เริ่มอัตโนมัติเมื่อเข้าเกมนี้", state.autoStartOn, function(_, render)
+		state.autoStartOn = not state.autoStartOn
+		render(state.autoStartOn)
+	end)
+	UI.inputRow(profSec, "รอก่อนเริ่ม (วินาที)", state.autoStartDelay, function(v)
+		state.autoStartDelay = math.clamp(math.floor(v), 1, 120)
+	end)
+	local asPresetLbl = addSectionLabel(profSec, "")
+	local asFarmLbl = addSectionLabel(profSec, "")
+	local asHolder = Instance.new("Frame")
+	asHolder.Size = UDim2.new(1, 0, 0, 0)
+	asHolder.AutomaticSize = Enum.AutomaticSize.Y
+	asHolder.BackgroundTransparency = 1
+	asHolder.LayoutOrder = getOrder()
+	asHolder.Parent = profSec
+	do
+		local l = Instance.new("UIListLayout")
+		l.SortOrder = Enum.SortOrder.LayoutOrder
+		l.Padding = UDim.new(0, 5)
+		l.Parent = asHolder
+	end
+	function UI.rebuildAutoStart()
+		if not asHolder.Parent then return end
+		UI.clearChildren(asHolder)
+		asPresetLbl.Text = "ชุดเมนูที่จะเปิด: " .. ((state.autoStartPreset or "") ~= "" and state.autoStartPreset or "ไม่เปิด")
+		asFarmLbl.Text = "ลูปฟาร์มที่จะรัน: " .. ((state.autoStartFarm or "") ~= "" and state.autoStartFarm or "ไม่รัน")
+		addSectionLabel(asHolder, "เลือกชุดเมนู:")
+		local pn = {"ไม่เปิด"}
+		for _, p in ipairs(UI.allPresets and UI.allPresets() or {}) do table.insert(pn, p.name) end
+		for k = 1, math.min(#pn, 9), 3 do
+			local chunk = {}
+			for j = k, math.min(k + 2, #pn) do table.insert(chunk, pn[j]) end
+			addPresetChips(asHolder, chunk, function(v)
+				state.autoStartPreset = (v == "ไม่เปิด") and "" or v
+				UI.rebuildAutoStart()
+			end)
+		end
+		addSectionLabel(asHolder, "เลือกลูปฟาร์ม:")
+		local fn = {"ไม่รัน"}
+		for _, f in ipairs(type(state.farmFlows) == "table" and state.farmFlows or {}) do table.insert(fn, tostring(f.name)) end
+		for k = 1, math.min(#fn, 9), 3 do
+			local chunk = {}
+			for j = k, math.min(k + 2, #fn) do table.insert(chunk, fn[j]) end
+			addPresetChips(asHolder, chunk, function(v)
+				state.autoStartFarm = (v == "ไม่รัน") and "" or v
+				UI.rebuildAutoStart()
+			end)
+		end
+	end
+	UI.rebuildAutoStart()
+	addRefinedToolButton(profSec, "คลังเกม (นำเข้าจากเกมอื่น)", "📚", Color3.fromRGB(0, 200, 220), function()
+		UI.openGameLibrary()
+	end)
+	UI.hintLabel(profSec, "เปิด 'เริ่มอัตโนมัติ' + 'รันสคริปต์ซ้ำหลังย้ายเซิร์ฟ' (แท็บ Server) = ย้ายเซิร์ฟแล้วเปิดเมนู/ฟาร์มต่อเองทันที • คลังเกม: ดึงลูปฟาร์ม จุดวาร์ป ชุดเมนู กฎ จากเกมอื่นที่เคยเล่นมาใช้ เหมาะกับเกมที่มีหลายแมพ")
+
+	-- ---------- v3.15 หมวด: ฟาร์มอัจฉริยะ ----------
+	local discSec = UI.section(autoPage, "auto_discover", "🧠", "ฟาร์มอัจฉริยะ (หาวิธีทำเงินให้เอง)", function()
+		return (UI._disc and UI._disc.testing) and "ทดสอบอยู่" or nil
+	end)
+	addRefinedToolButton(discSec, "เปิดฟาร์มอัจฉริยะ (สแกน • ทดสอบ • สร้างลูป)", "🧠", Color3.fromRGB(160, 120, 255), function()
+		UI.openDiscover()
+	end)
+	UI.hintLabel(discSec, "1) สแกน: หาปุ่มโต้ตอบ วัตถุคลิกได้ และของบนพื้นทั้งแมพ จัดกลุ่มตามชื่อ  2) ทดสอบ: วาร์ปไปลองกดทีละอย่าง แล้ววัดว่าเงินขึ้นเท่าไร  3) สร้างลูป Auto Farm จาก 3 อย่างที่ทำเงินต่อวินาทีดีที่สุด")
 end
 
 -- =========================================================================
@@ -13726,6 +15751,128 @@ task.spawn(function()
 		task.wait(1)
 	end
 end)
+-- ---------- v3.15 หมวด: Heatmap รายได้ ----------
+local heatSec = UI.section(earnPage, "earn_heat", "🔥", "Heatmap รายได้ (ทำเงินตรงไหนดีสุด)", function()
+	if state.heatRecord then return "จดอยู่" end
+	return nil
+end)
+addToggleRow(heatSec, "จด Heatmap รายได้", state.heatRecord, function(_, render)
+	state.heatRecord = not state.heatRecord
+	render(state.heatRecord)
+end)
+addToggleRow(heatSec, "แสดง Heatmap บนพื้น", state.heatShow, function(_, render)
+	state.heatShow = not state.heatShow
+	render(state.heatShow)
+	UI.applyHeatShow(state.heatShow)
+end)
+addToggleRow(heatSec, "แสดงจุดร้อนบน Mini map", state.heatMinimap, function(_, render)
+	state.heatMinimap = not state.heatMinimap
+	render(state.heatMinimap)
+	if state.heatMinimap and not state.minimap then
+		sendNotification("Heatmap", "เปิด Mini map (แท็บ Visual) เพื่อดูจุดร้อน", UI.accent())
+	end
+end)
+local heatLbl = addSectionLabel(heatSec, "")
+heatLbl.TextWrapped = true
+heatLbl.AutomaticSize = Enum.AutomaticSize.Y
+task.spawn(function()
+	while scriptAlive and heatLbl.Parent do
+		if heatLbl.AbsoluteSize.Y > 0 then heatLbl.Text = UI.heatSummary() end
+		task.wait(2)
+	end
+end)
+UI.buttonPair(heatSec, "🔥 สร้าง Route (5 จุด)", "primary", function() UI.heatMakeRoute(5) end,
+	"🏭 สร้างลูปฟาร์ม", "ghost", function() UI.heatMakeFarm(5) end)
+UI.inputRow(heatSec, "ขนาดช่อง Heatmap (studs)", state.heatCell, function(v)
+	state.heatCell = math.clamp(math.floor(v), 4, 60)
+	for _, c in ipairs(type(state.heatData) == "table" and state.heatData or {}) do c.k = nil end
+	UI.heatRebuildIndex()
+	UI._heat.dirty = true
+end)
+do
+	local arm = 0
+	local b, setB
+	b, setB = UI.button(heatSec, "🗑  ล้าง Heatmap ของเกมนี้", "ghost", function()
+		if os.clock() - arm > 2.5 then
+			arm = os.clock()
+			setB("danger", "แตะอีกครั้งเพื่อล้าง")
+			task.delay(2.5, function() if b.Parent then setB("ghost", "🗑  ล้าง Heatmap ของเกมนี้") end end)
+			return
+		end
+		state.heatData = {}
+		UI.heatRebuildIndex()
+		UI.drawHeat()
+		setB("ghost", "🗑  ล้าง Heatmap ของเกมนี้")
+		sendNotification("Heatmap", "ล้างแล้ว", UI.accent())
+	end)
+end
+UI.hintLabel(heatSec, "ทุกครั้งที่เงิน (ค่าหลักในแท็บนี้) เพิ่ม จะจดตำแหน่งที่ยืนอยู่ • พื้นสีเขียว→เหลือง→แดง = ทำเงินน้อย→มาก • 5 จุดแรกมีป้าย 🔥 • บันทึกแยกเกม เก็บสะสมข้ามวันได้")
+
+-- ---------- v3.15 หมวด: Discord ----------
+local dcSec = UI.section(earnPage, "earn_discord", "📲", "แจ้งเตือนเข้า Discord (Webhook)", function()
+	return state.discordOn and "ON" or nil
+end)
+local hookBox
+hookBox = UI.filterRow(dcSec, "Webhook URL", UI.dcMask(state.discordUrl), "วางลิงก์ Webhook ที่นี่", function(v)
+	v = string.match(tostring(v or ""), "^%s*(.-)%s*$")
+	if string.find(v, "•••", 1, true) then return end
+	if v == "" then
+		state.discordUrl = ""
+		state.discordOn = false
+		sendNotification("Discord", "ลบ Webhook แล้ว", UI.accent())
+		return
+	end
+	if UI.dcValid(v) then
+		state.discordUrl = v
+		if hookBox then hookBox.Text = UI.dcMask(v) end
+		sendNotification("Discord", "บันทึก Webhook แล้ว • กด 'ส่งทดสอบ' เพื่อเช็ค", UI.accent())
+	else
+		sendNotification("Discord", "ลิงก์ไม่ถูกต้อง ต้องขึ้นต้นด้วย https://discord.com/api/webhooks/...", Color3.fromRGB(255, 80, 80))
+		if hookBox then hookBox.Text = UI.dcMask(state.discordUrl) end
+	end
+end)
+addToggleRow(dcSec, "ส่งแจ้งเตือนเข้า Discord", state.discordOn, function(_, render)
+	if not state.discordOn and not UI.dcValid(state.discordUrl) then
+		sendNotification("Discord", "ใส่ Webhook URL ก่อน", Color3.fromRGB(255, 160, 0))
+		render(false)
+		return
+	end
+	state.discordOn = not state.discordOn
+	render(state.discordOn)
+end)
+UI.inputRow(dcSec, "ส่งรายงานทุก (นาที)", state.discordEvery, function(v)
+	state.discordEvery = math.clamp(math.floor(v), 5, 720)
+end)
+for _, spec in ipairs({
+	{"Discord: แอดมินเข้าเซิร์ฟ", "discordAdmin"},
+	{"Discord: ตัวละครตาย", "discordDeath"},
+	{"Discord: Auto Farm หยุด", "discordFarm"},
+	{"Discord: ถึงเป้ารายได้", "discordGoal"},
+	{"Discord: หลุดเซิร์ฟ / โดนเตะ", "discordKick"}
+}) do
+	addToggleRow(dcSec, spec[1], state[spec[2]] ~= false, function(_, render)
+		state[spec[2]] = not (state[spec[2]] ~= false)
+		render(state[spec[2]])
+	end)
+end
+UI.buttonPair(dcSec, "ส่งทดสอบ", "ghost", function()
+	if not UI.dcValid(state.discordUrl) then
+		sendNotification("Discord", "ใส่ Webhook URL ก่อน", Color3.fromRGB(255, 160, 0))
+		return
+	end
+	task.spawn(function()
+		local ok, err = UI.dcSend("✅ เชื่อมต่อสำเร็จ", "Phumipad Pro จะส่งแจ้งเตือนมาที่ห้องนี้", UI.accent(), nil, {force = true, now = true})
+		sendNotification("Discord", ok and "ส่งทดสอบแล้ว เช็คในห้อง Discord" or ("ส่งไม่สำเร็จ: " .. tostring(err)), ok and UI.accent() or Color3.fromRGB(255, 80, 80))
+	end)
+end, "ส่งรายงานตอนนี้", "primary", function()
+	if not UI.dcValid(state.discordUrl) then
+		sendNotification("Discord", "ใส่ Webhook URL ก่อน", Color3.fromRGB(255, 160, 0))
+		return
+	end
+	UI.dcReport(true)
+	sendNotification("Discord", "ส่งรายงานแล้ว", UI.accent())
+end)
+UI.hintLabel(dcSec, "วิธีเอา Webhook: ในเซิร์ฟ Discord ของคุณ → ตั้งค่าห้อง → การเชื่อมต่อ (Integrations) → Webhooks → สร้างใหม่ → คัดลอก URL มาวาง • ลิงก์จะถูกซ่อนบนจอ • ห้ามแชร์ลิงก์ให้คนอื่น (ใครมีลิงก์ส่งข้อความเข้าห้องได้) • เปิด Streamer Mode จะซ่อนชื่อผู้เล่นในรายงานด้วย")
 end
 
 -- ================== [TAB 6] SERVER 🌐 (v2.7 NEW) =========================
@@ -14499,7 +16646,7 @@ keyBtn = addActionButton(setSecs.ui, "⌨ ปุ่มเปิด/ปิดเ�
 			state.menuKey = input.KeyCode.Name
 		end
 		keyBtn.Text = "⌨ ปุ่มเปิด/ปิดเมนู: " .. tostring(state.menuKey)
-		subTitle.Text = "v3.13 Universal • " .. tostring(state.menuKey)
+		subTitle.Text = "v3.15.1 Universal • " .. tostring(state.menuKey)
 		task.defer(function() state._capturingKey = false end)
 	end)
 end)
@@ -14668,15 +16815,30 @@ local function addPatchLogCard(versionStr, dateStr, badgeType, badgeColor, bulle
 	end
 end
 
-addPatchLogCard("v3.13 PRO", "Latest Update", "NEW", Color3.fromRGB(255, 175, 25), {
+addPatchLogCard("v3.15 PRO", "Latest Update", "NEW", Color3.fromRGB(160, 120, 255), {
+	"[NEW] 🧠 ฟาร์มอัจฉริยะ (แท็บ Auto): สแกนทุกอย่างที่กดได้ในแมพ ทดสอบว่าอะไรทำเงิน แล้วสร้างลูป Auto Farm ที่คุ้มสุดให้เอง",
+	"[NEW] 🔥 Heatmap รายได้ (แท็บ Earn): จดจุดที่ทำเงิน แสดงสีบนพื้นและบน Mini map สร้าง Route / ลูปฟาร์มจากจุดร้อนได้",
+	"[NEW] 📲 แจ้งเตือนเข้า Discord: รายงานรายได้พร้อมกราฟ + แอดมินเข้า ตาย ฟาร์มหยุด ถึงเป้า หลุดเซิร์ฟ",
+	"[NEW] 🧩 HUD Builder (แท็บ Visual): วิดเจ็ต 8 แบบ ลากวางได้ ปรับขนาด/ความทึบ จำตำแหน่ง",
+	"[v3.15.1] เพิ่มสวิตช์ Object Inspector ต่อจาก Object ESP ในหมวดหาของในแมพ (ซิงก์กับสวิตช์เดิมในแท็บ Util)"
+})
+logTarget = logOldSec
+
+addPatchLogCard("v3.14 PRO", "Previous Update", "NEW", Color3.fromRGB(0, 200, 220), {
+	"[NEW] 🧭 Pathfinding: เดินอ้อมกำแพง ขึ้นบันได กระโดดข้ามสิ่งกีดขวาง ใช้กับ Auto Farm, Route (เลือก 'เดิน (หาทาง)') และ 'แตะพื้นเพื่อเดินไป' พร้อมแสดงเส้นทางบนพื้น",
+	"[NEW] 🎬 อัดฟาร์ม: เล่นเองตามปกติแล้วแปลงเป็นลูป Auto Farm อัตโนมัติ (จดตำแหน่ง ปุ่มโต้ตอบ การคลิก เครื่องมือ และเวลารอ)",
+	"[NEW] Auto Farm มีขั้น '📌 ไปตำแหน่ง' (ใช้ตำแหน่งที่ยืนอยู่ ไม่ต้องบันทึกจุดวาร์ป)",
+	"[NEW] 🎮 โปรไฟล์เกม: เปิดชุดเมนู/รันลูปฟาร์มอัตโนมัติเมื่อเข้าเกม + คลังเกม นำเข้าลูป จุดวาร์ป ชุดเมนู กฎ จากเกมอื่น"
+})
+
+addPatchLogCard("v3.13 PRO", "Older Update", "NEW", Color3.fromRGB(255, 175, 25), {
 	"[NEW] 🏭 Auto Farm Builder (แท็บ Auto): ต่อบล็อกสร้างลูปฟาร์มเองไม่ต้องเขียนโค้ด 12 แบบ (ไปจุดวาร์ป, ไปหาวัตถุ, กดปุ่มโต้ตอบ, คลิก, ถือ/ใช้เครื่องมือ, เก็บของ, รอ, ถ้า...ข้ามไป, แจ้งเตือน, หยุด)",
 	"[NEW] บันทึกได้หลายลูป เรียงขั้นด้วย ▲▼ แก้/ลบทีละขั้น ตั้งจำนวนรอบ และสร้างลูปจากจุดวาร์ปทั้งหมดในปุ่มเดียว",
 	"[NEW] 🗂 Explorer (แท็บ Tools): ดูโครงสร้างเกมแบบ Dex ค้นหา คัดลอก Path วาร์ป ไฮไลต์ ส่งไป Inspector",
 	"[FIX] หน้าต่างตรวจแรงก์แอดมินปิดตามตอนปิดสคริปต์แล้ว"
 })
-logTarget = logOldSec
 
-addPatchLogCard("v3.12 PRO", "Previous Update", "FIX", Color3.fromRGB(255, 90, 105), {
+addPatchLogCard("v3.12 PRO", "Older Update", "FIX", Color3.fromRGB(255, 90, 105), {
 	"[FIX] ตัวตรวจแอดมินไม่นับสมาชิกทั่วไปของกลุ่มเกมแล้ว ดูจากแรงก์และชื่อตำแหน่งในกลุ่มแทน",
 	"[FIX] ไม่เดาจากชื่อผู้เล่นแล้ว (คนตั้งชื่อว่า Admin / Owner ไม่โดนจับ)",
 	"[FIX] ย้ายเซิร์ฟเมื่อเจอแอดมิน: รอ 3 วิแล้วเช็คซ้ำ และย้ายได้ไม่เกิน 1 ครั้ง / 2 นาที ไม่เด้งรัวแล้ว",
@@ -14838,7 +17000,7 @@ switchTab("move")
 task.spawn(function()
 	task.wait(0.08)
 	adjustPanelHeight(false)
-	sendNotification("Phumipad Pro v3.13", "Auto Farm Builder + Explorer แบบ Dex", Color3.fromRGB(0, 225, 255))
+	sendNotification("Phumipad Pro v3.15", "ฟาร์มอัจฉริยะ + Heatmap + Discord + HUD", Color3.fromRGB(0, 225, 255))
 	if configLoaded then
 		sendNotification("Config Loaded", "โหลดค่าที่บันทึกไว้ของเกมนี้แล้ว", Color3.fromRGB(0, 210, 130))
 	end
@@ -14895,6 +17057,10 @@ do
 	if state.lang == "EN" then task.delay(0.4, function() pcall(UI.applyLang, true) end) end
 	if state.trail then try(UI.applyTrail, true) end -- v3.9
 	try(UI.rebuildQuickBar) -- v3.10
+	try(UI.runAutoStart) -- v3.14
+	try(UI.heatRebuildIndex) -- v3.15
+	if state.heatShow then try(UI.applyHeatShow, true) end
+	if UI.hudCfg().on then try(UI.applyHud) end
 	try(UI.rebuildPresetList)
 	try(UI.rebuildRuleSummary)
 	try(UI.rebuildFavs)
@@ -15101,6 +17267,20 @@ local function fullCleanup()
 	pcall(UI.applyInspector, false)
 	pcall(UI.applyTrail, false) -- v3.9
 	state.farmOn = false -- v3.13
+	state.farmRecording, state.tapWalk = false, false -- v3.14
+	pcall(function() UI.stopFarmRecord(true) end)
+	pcall(function() UI.applyTapWalk(false) end)
+	pcall(function() UI.stopPathWalk() end)
+	pcall(function() -- v3.15
+		UI._disc.testing = false
+		UI._heat.token = (UI._heat.token or 0) + 1
+		if UI._heat.folder then UI._heat.folder:Destroy() end
+		UI._hud.token = (UI._hud.token or 0) + 1
+		if UI._hud.gui then UI._hud.gui:Destroy() end
+		if UI._dcCharConn then UI._dcCharConn:Disconnect() end
+		if UI._dcErrConn then UI._dcErrConn:Disconnect() end
+		if UI._fpsMeter.conn then UI._fpsMeter.conn:Disconnect() end
+	end)
 	pcall(function() UI.farmStop() end)
 	if UI._qb then UI._qb.token = (UI._qb.token or 0) + 1 end -- v3.10
 	state.macroPlaying = false -- v3.9.1: หยุด Macro (คืนปุ่มบังคับให้ผู้เล่น)
@@ -15168,7 +17348,10 @@ local function fullCleanup()
 		"Phumipad_Rules",
 		"Phumipad_StaffCheck",
 		"Phumipad_FarmEditor",
-		"Phumipad_Explorer"
+		"Phumipad_Explorer",
+		"Phumipad_GameLibrary",
+		"Phumipad_Discover",
+		"Phumipad_HUD"
 	}
 	for _, uiName in ipairs(subUIs) do
 		pcall(function()
