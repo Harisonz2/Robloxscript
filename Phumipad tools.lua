@@ -1,5 +1,5 @@
 -- =========================================================================
---   PHUMIPAD TOOLBOX [v3.15.1 PRO EDITION] - UNIVERSAL NEO-GLASS
+--   PHUMIPAD TOOLBOX [v3.16 PRO EDITION] - UNIVERSAL NEO-GLASS
 --   Automation Tab, Custom Script Menus, Theme Tint, Glyph Fixes
 -- =========================================================================
 
@@ -302,6 +302,26 @@ local state = {
 	discordGoal = true,
 	discordKick = true,
 	hudCfg = {},
+	-- v3.16
+	guiAutoOn = false,
+	guiAutoFilter = "",
+	guiAutoEvery = 2,
+	sniperOn = false,
+	sniperFilter = "",
+	sniperAction = "วาร์ปไปเก็บ",
+	sniperReturn = true,
+	sniperDiscord = true,
+	sniperLog = {},
+	ssActive = false,
+	ssMaxPlayers = 0,
+	ssMaxPing = 0,
+	ssObject = "",
+	ssNoStaff = true,
+	ssMaxTries = 30,
+	ssTries = 0,
+	ssVisited = {},
+	shopOn = false,
+	shopRules = {},
 	-- v3.1: Universal / Automation
 	autoInteract = false,
 	autoInteractRange = 20,
@@ -413,7 +433,9 @@ local SAVE_KEYS = {
 	"farmFlows", "farmSelected",
 	"farmRecMode", "pathfind", "pathShow", "routeTravel", "autoStartOn", "autoStartDelay", "autoStartPreset", "autoStartFarm", "placeName", "lastPlayed",
 	"heatRecord", "heatShow", "heatMinimap", "heatCell", "heatData", "discMode", "discordOn", "discordUrl", "discordEvery",
-	"discordAdmin", "discordDeath", "discordFarm", "discordGoal", "discordKick", "hudCfg"
+	"discordAdmin", "discordDeath", "discordFarm", "discordGoal", "discordKick", "hudCfg",
+	"guiAutoFilter", "guiAutoEvery", "sniperFilter", "sniperAction", "sniperReturn", "sniperDiscord", "sniperLog",
+	"ssActive", "ssMaxPlayers", "ssMaxPing", "ssObject", "ssNoStaff", "ssMaxTries", "ssTries", "ssVisited", "shopRules"
 }
 
 local loadedWaypoints = nil -- {{name=..., cf={12 numbers} or nil}, ...}
@@ -3354,7 +3376,7 @@ do
 	subTitle.Size = UDim2.new(1, -160, 0, 12)
 	subTitle.Position = UDim2.new(0, 52, 0, 29)
 	subTitle.BackgroundTransparency = 1
-	subTitle.Text = "v3.15.1 Universal • " .. tostring(state.menuKey)
+	subTitle.Text = "v3.16 Universal • " .. tostring(state.menuKey)
 	subTitle.Font = Enum.Font.GothamMedium
 	subTitle.TextSize = 10
 	subTitle.TextXAlignment = Enum.TextXAlignment.Left
@@ -4743,7 +4765,7 @@ UI.PANIC_SKIP = {
 	"ปลดล็อก FPS", "เตือน Ping", "เตือน FPS", "ย้ายเซิร์ฟอัตโนมัติเมื่อ Ping", "รันสคริปต์ซ้ำ", "แจ้งเตือนเพื่อน", "บันทึกรายได้",
 	"แสดง Quick Bar", "เปิดใช้กฎอัตโนมัติ", "พื้นหลังป้าย ESP",
 	"ใช้ Pathfinding", "แสดงเส้นทางบนพื้น", "เริ่มอัตโนมัติเมื่อเข้าเกม",
-	"Heatmap", "จุดร้อน", "Discord", "HUD"
+	"Heatmap", "จุดร้อน", "Discord", "HUD", "Sniper:", "Server Sniper"
 }
 function UI.panicSkipped(e)
 	local tabId = UI.rowPath(e.row)
@@ -8397,6 +8419,9 @@ UI.FARM_STEPS = {
 		{k = "name", t = "text", label = "ชื่อวัตถุ (ว่าง = ใกล้สุด)", ph = "เช่น Button"},
 		{k = "count", t = "num", label = "จำนวนครั้ง", def = 1},
 		{k = "range", t = "num", label = "ระยะค้นหา (studs)", def = 32}}},
+	{key = "gui_click", icon = "🖲", label = "กดปุ่มบนจอ", fields = {
+		{k = "text", t = "text", label = "ข้อความบนปุ่ม (คั่น , = กดตามลำดับ)", ph = "เช่น Sell All, Confirm"},
+		{k = "count", t = "num", label = "จำนวนรอบ", def = 1}}},
 	{key = "equip", icon = "✋", label = "ถือเครื่องมือ", fields = {
 		{k = "name", t = "text", label = "ชื่อเครื่องมือ (ว่าง = ชิ้นแรก)", ph = "เช่น Pickaxe"}}},
 	{key = "use_tool", icon = "⛏", label = "ใช้เครื่องมือ", fields = {
@@ -8409,7 +8434,7 @@ UI.FARM_STEPS = {
 	{key = "wait", icon = "⏱", label = "รอ", fields = {
 		{k = "sec", t = "num", label = "วินาที", def = 2}}},
 	{key = "if_jump", icon = "🔀", label = "ถ้า…ข้ามไป", fields = {
-		{k = "cond", t = "choice", opts = {"ค่า stat ≥", "ค่า stat <", "มีไอเทม", "ไม่มีไอเทม", "เลือดต่ำกว่า %", "ถึงเป้ารายได้"}, def = "ค่า stat ≥", label = "เงื่อนไข"},
+		{k = "cond", t = "choice", opts = {"ค่า stat ≥", "ค่า stat <", "มีไอเทม", "ไม่มีไอเทม", "เลือดต่ำกว่า %", "ถึงเป้ารายได้", "ของในกระเป๋า ≥"}, def = "ค่า stat ≥", label = "เงื่อนไข"},
 		{k = "what", t = "text", label = "ชื่อ stat หรือไอเทม", ph = "เช่น Money, Backpack"},
 		{k = "val", t = "num", label = "ค่า (สำหรับ stat / เลือด)", def = 100},
 		{k = "to", t = "num", label = "ถ้าจริง ข้ามไปขั้นที่", def = 1}}},
@@ -8437,6 +8462,8 @@ function UI.farmStepText(st)
 		s = string.format("%s \"%s\" (%s)", s, tostring(st.name or ""), tostring(st.mode or "วาร์ป"))
 	elseif k == "interact" or k == "click" then
 		s = string.format("%s \"%s\" ×%s", s, (st.name and st.name ~= "") and st.name or "ใกล้สุด", tostring(st.count or 1))
+	elseif k == "gui_click" then
+		s = string.format("%s \"%s\" ×%s", s, tostring(st.text or ""), tostring(st.count or 1))
 	elseif k == "equip" then
 		s = string.format("%s \"%s\"", s, (st.name and st.name ~= "") and st.name or "ชิ้นแรก")
 	elseif k == "use_tool" then
@@ -8449,7 +8476,7 @@ function UI.farmStepText(st)
 		local c = tostring(st.cond or "")
 		local tgt = (c == "มีไอเทม" or c == "ไม่มีไอเทม") and (" \"" .. tostring(st.what or "") .. "\"")
 			or ((c == "ถึงเป้ารายได้") and "" or (" " .. tostring(st.what or "") .. " " .. tostring(st.val or "")))
-		if c == "เลือดต่ำกว่า %" then tgt = " " .. tostring(st.val or "") end
+		if c == "เลือดต่ำกว่า %" or c == "ของในกระเป๋า ≥" then tgt = " " .. tostring(st.val or "") end
 		s = string.format("🔀 ถ้า %s%s → ขั้น %s", c, tgt, tostring(st.to or 1))
 	elseif k == "jump" then
 		s = string.format("↪ ไปขั้นที่ %s", tostring(st.to or 1))
@@ -8646,6 +8673,20 @@ local function runStep(st, alive)
 			pcall(fireclickdetector, best)
 			farmWait(0.25, alive)
 		end
+	elseif k == "gui_click" then
+		for _ = 1, math.clamp(math.floor(tonumber(st.count) or 1), 1, 100) do
+			if not alive() then break end
+			for txt in string.gmatch(tostring(st.text or ""), "[^,]+") do
+				txt = string.match(txt, "^%s*(.-)%s*$")
+				if txt ~= "" and alive() then
+					local okC = UI.guiClickText and UI.guiClickText(txt, 4)
+					if not okC then
+						sendNotification("Auto Farm", "ไม่เจอปุ่ม \"" .. txt .. "\" บนจอ", Color3.fromRGB(255, 160, 0))
+					end
+					farmWait(0.5, alive)
+				end
+			end
+		end
 	elseif k == "equip" then
 		local _, hum = UI.getRoot()
 		local tool = findTool(st.name)
@@ -8719,6 +8760,8 @@ local function runStep(st, alive)
 		elseif c == "เลือดต่ำกว่า %" then
 			local _, hum = UI.getRoot()
 			ok = hum ~= nil and hum.MaxHealth > 0 and hum.MaxHealth ~= math.huge and (hum.Health / hum.MaxHealth * 100 < v)
+		elseif c == "ของในกระเป๋า ≥" then
+			ok = UI.bagCount ~= nil and UI.bagCount() >= v
 		elseif c == "ถึงเป้ารายได้" then
 			ok = UI.earn ~= nil and UI.earn.goalHit == true
 		end
@@ -8761,6 +8804,9 @@ function UI.farmStart(flow)
 					if root and hum and hum.Health > 0 then break end
 					task.wait(0.5)
 				end
+				if not alive() then break end
+				-- v3.16: รอ Loot Sniper / Auto Shop ยืมตัวละครอยู่
+				while alive() and (UI._farmHold or 0) > 0 do task.wait(0.3) end
 				if not alive() then break end
 				local ok, res = pcall(runStep, steps[i], alive)
 				if not ok then
@@ -9662,6 +9708,8 @@ function UI.runAutoStart()
 	task.spawn(function()
 		task.wait(math.clamp(tonumber(state.autoStartDelay) or 8, 1, 120))
 		if not scriptAlive or not state.autoStartOn then return end
+		while scriptAlive and state.ssActive do task.wait(1) end -- v3.16: รอ Server Sniper หาเซิร์ฟเสร็จก่อน
+		if not scriptAlive then return end
 		local t0 = os.clock()
 		while scriptAlive and os.clock() - t0 < 30 do
 			local root, hum = UI.getRoot()
@@ -10885,6 +10933,786 @@ function UI.hudResetPos()
 		if type(wc) == "table" then wc.x, wc.y = nil, nil end
 	end
 	UI.applyHud()
+end
+end
+
+
+-- =========================================================================
+-- ============ v3.16: GUI CLICKER • LOOT SNIPER • SERVER SNIPER • SHOP ====
+-- =========================================================================
+do
+local function closeOld(name)
+	for _, root in ipairs({targetContainer, playerGui}) do
+		pcall(function()
+			local old = root and root:FindFirstChild(name)
+			if old then old:Destroy() end
+		end)
+	end
+end
+local function instPos(inst)
+	if not inst then return nil end
+	if inst:IsA("BasePart") then return inst.Position end
+	if inst:IsA("Attachment") then return inst.WorldPosition end
+	if inst:IsA("Model") then
+		local ok, cf = pcall(function() return inst:GetPivot() end)
+		return ok and cf.Position or nil
+	end
+	if inst:IsA("Tool") then
+		local h = inst:FindFirstChild("Handle") or inst:FindFirstChildWhichIsA("BasePart")
+		return h and h.Position or nil
+	end
+	return nil
+end
+local function inCharacter(inst)
+	local m = inst:FindFirstAncestorOfClass("Model")
+	while m do
+		if m:FindFirstChildOfClass("Humanoid") then return true end
+		m = m:FindFirstAncestorOfClass("Model")
+	end
+	return false
+end
+local function words(filter)
+	local list = {}
+	for w in string.gmatch(string.lower(tostring(filter or "")), "[^,]+") do
+		w = string.match(w, "^%s*(.-)%s*$")
+		if w ~= "" then table.insert(list, w) end
+	end
+	return list
+end
+local function matchAny(text, list)
+	if #list == 0 then return false end
+	text = string.lower(tostring(text or ""))
+	for _, w in ipairs(list) do
+		if string.find(text, w, 1, true) then return true end
+	end
+	return false
+end
+local function scrollBox(parent, h)
+	local sc = Instance.new("ScrollingFrame")
+	sc.Size = UDim2.new(1, 0, 0, h)
+	sc.BackgroundTransparency = 1
+	sc.BorderSizePixel = 0
+	sc.ScrollBarThickness = 3
+	sc.CanvasSize = UDim2.new(0, 0, 0, 0)
+	sc.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	sc.LayoutOrder = getOrder()
+	sc.Parent = parent
+	local ll = Instance.new("UIListLayout")
+	ll.SortOrder = Enum.SortOrder.LayoutOrder
+	ll.Padding = UDim.new(0, 6)
+	ll.Parent = sc
+	return sc
+end
+local function miniBtn(row, text, x, w, color, fn)
+	local b = Instance.new("TextButton")
+	b.Size = UDim2.new(0, w, 0, 26)
+	b.Position = UDim2.new(1, x, 0.5, -13)
+	b.BorderSizePixel = 0
+	b.Text = text
+	b.Font = Enum.Font.GothamBold
+	b.TextSize = 11
+	b.TextColor3 = Color3.fromRGB(255, 255, 255)
+	b.BackgroundColor3 = color
+	b.AutoButtonColor = false
+	b.ZIndex = 6
+	b:SetAttribute("PPNoTheme", true)
+	b.Parent = row
+	UI.corner(b, 8)
+	b.MouseButton1Click:Connect(fn)
+	return b
+end
+local function textRow(parent, title, sub, rightW)
+	local row, stroke = UI.card(parent, sub and 48 or 40)
+	row:SetAttribute("PPNoCompact", true)
+	local t = Instance.new("TextLabel")
+	t.Size = UDim2.new(1, -(rightW or 0) - 18, 0, 20)
+	t.Position = UDim2.new(0, 10, 0, sub and 5 or 10)
+	t.BackgroundTransparency = 1
+	t.Text = title
+	t.Font = Enum.Font.GothamBold
+	t.TextSize = 12.5
+	t.TextXAlignment = Enum.TextXAlignment.Left
+	t.TextTruncate = Enum.TextTruncate.AtEnd
+	t.Parent = row
+	UI.bind(t, "TextColor3", "text")
+	if sub then
+		local s = Instance.new("TextLabel")
+		s.Size = UDim2.new(1, -(rightW or 0) - 18, 0, 16)
+		s.Position = UDim2.new(0, 10, 0, 26)
+		s.BackgroundTransparency = 1
+		s.Text = sub
+		s.Font = Enum.Font.GothamMedium
+		s.TextSize = 10.5
+		s.TextXAlignment = Enum.TextXAlignment.Left
+		s.TextTruncate = Enum.TextTruncate.AtEnd
+		s.Parent = row
+		UI.bind(s, "TextColor3", "sub")
+	end
+	return row, stroke
+end
+local function tpTo(pos)
+	local root = UI.getRoot()
+	if not root or not pos then return false end
+	if UI._undo then UI._undo.skipUntil = os.clock() + 2 end
+	root.AssemblyLinearVelocity = Vector3.zero
+	root.CFrame = CFrame.new(pos + Vector3.new(0, 3, 0))
+	return true
+end
+local function goTo(pos, mode, alive)
+	if mode == "เดิน" and UI.pathWalkTo then
+		return UI.pathWalkTo(pos, alive, {fallbackTp = true, maxT = 30})
+	end
+	return tpTo(pos)
+end
+-- หยุด Auto Farm ชั่วคราวระหว่างระบบอื่นยืมตัวละคร
+UI._farmHold = 0
+local function hold(on)
+	UI._farmHold = math.max(0, (UI._farmHold or 0) + (on and 1 or -1))
+end
+
+-- =====================================================================
+-- 1) GUI CLICKER: กดปุ่มบนหน้าจอเกม
+-- =====================================================================
+local OWN_GUI = {StalkerUI = true, SpectateUI = true, TeleportUI = true, UniversalSpeedAdjustGui = true}
+local function isOwnGui(obj)
+	local sg = obj:FindFirstAncestorWhichIsA("LayerCollector")
+	while sg do
+		if string.sub(sg.Name, 1, 8) == "Phumipad" or OWN_GUI[sg.Name] then return true end
+		sg = sg.Parent and sg.Parent:FindFirstAncestorWhichIsA("LayerCollector")
+	end
+	return false
+end
+local function guiVisible(obj)
+	if obj.AbsoluteSize.X < 2 or obj.AbsoluteSize.Y < 2 then return false end
+	local o = obj
+	while o and o ~= playerGui and o ~= game do
+		if o:IsA("GuiObject") and not o.Visible then return false end
+		if o:IsA("LayerCollector") and not o.Enabled then return false end
+		o = o.Parent
+	end
+	return true
+end
+local function cleanText(s)
+	s = string.gsub(tostring(s or ""), "<[^>]->", "")
+	return string.match(s, "^%s*(.-)%s*$") or ""
+end
+function UI.guiBtnText(b)
+	local parts = {}
+	if b:IsA("TextButton") and cleanText(b.Text) ~= "" then table.insert(parts, cleanText(b.Text)) end
+	for _, d in ipairs(b:GetDescendants()) do
+		if (d:IsA("TextLabel") or d:IsA("TextButton")) and cleanText(d.Text) ~= "" then
+			table.insert(parts, cleanText(d.Text))
+			if #parts >= 3 then break end
+		end
+	end
+	return table.concat(parts, " • ")
+end
+function UI.guiButtons(filter, limit)
+	local ws = words(filter)
+	local out = {}
+	for _, d in ipairs(playerGui:GetDescendants()) do
+		if d:IsA("GuiButton") and not isOwnGui(d) and guiVisible(d) then
+			local txt = UI.guiBtnText(d)
+			if #ws == 0 or matchAny(txt .. " " .. d.Name, ws) then
+				table.insert(out, {btn = d, text = txt ~= "" and txt or ("[" .. d.Name .. "]")})
+				if #out >= (limit or 150) then break end
+			end
+		end
+	end
+	return out
+end
+function UI.guiClick(btn)
+	if not btn or not btn.Parent then return false end
+	local fired = false
+	if type(getconnections) == "function" then
+		for _, sig in ipairs({btn.MouseButton1Click, btn.Activated, btn.MouseButton1Down, btn.MouseButton1Up}) do
+			local ok, conns = pcall(getconnections, sig)
+			if ok and type(conns) == "table" then
+				for _, c in ipairs(conns) do
+					if pcall(function() c:Fire() end) then
+						fired = true
+					elseif type(c.Function) == "function" and pcall(c.Function) then
+						fired = true
+					end
+				end
+			end
+		end
+	end
+	if not fired and type(firesignal) == "function" then
+		fired = pcall(firesignal, btn.MouseButton1Click) or fired
+		pcall(firesignal, btn.Activated)
+	end
+	if not fired then
+		-- สำรอง: จำลองแตะกลางปุ่มจริง
+		local sg = btn:FindFirstAncestorOfClass("ScreenGui")
+		local inset = (sg and sg.IgnoreGuiInset) and Vector2.zero or GuiService:GetGuiInset()
+		local p = btn.AbsolutePosition + btn.AbsoluteSize / 2 + inset
+		fired = pcall(function()
+			VirtualInputManager:SendMouseButtonEvent(p.X, p.Y, 0, true, game, 0)
+			task.wait(0.03)
+			VirtualInputManager:SendMouseButtonEvent(p.X, p.Y, 0, false, game, 0)
+		end)
+	end
+	return fired
+end
+-- รอให้ปุ่มที่มีข้อความนี้โผล่ (สูงสุด timeout วิ) แล้วกด
+function UI.guiClickText(filter, timeout)
+	local t0 = os.clock()
+	repeat
+		local list = UI.guiButtons(filter, 1)
+		if list[1] then
+			return UI.guiClick(list[1].btn), list[1].text
+		end
+		task.wait(0.25)
+	until os.clock() - t0 > (timeout or 3)
+	return false, nil
+end
+-- กดอัตโนมัติวนไปเรื่อยๆ
+task.spawn(function()
+	local lastClick = setmetatable({}, {__mode = "k"})
+	while scriptAlive do
+		if state.guiAutoOn and (state.guiAutoFilter or "") ~= "" then
+			local every = math.clamp(tonumber(state.guiAutoEvery) or 2, 0.3, 600)
+			for _, it in ipairs(UI.guiButtons(state.guiAutoFilter, 5)) do
+				if os.clock() - (lastClick[it.btn] or 0) >= every then
+					lastClick[it.btn] = os.clock()
+					UI.guiClick(it.btn)
+					UI._guiAutoCount = (UI._guiAutoCount or 0) + 1
+				end
+			end
+			task.wait(math.min(every, 1))
+		else
+			task.wait(0.5)
+		end
+	end
+end)
+
+function UI.openGuiList()
+	closeOld("Phumipad_GuiList")
+	local w = UI.window("Phumipad_GuiList", "ปุ่มบนจอเกมตอนนี้", "🖲", 350)
+	local info = addSectionLabel(w.content, "")
+	local cam = Workspace.CurrentCamera
+	local list = scrollBox(w.content, cam and math.clamp(cam.ViewportSize.Y - 260, 160, 420) or 300)
+	local function rebuild()
+		if not list.Parent then return end
+		UI.clearChildren(list)
+		local items = UI.guiButtons("", 120)
+		info.Text = string.format("เจอ %d ปุ่มที่มองเห็นอยู่ • กด = ลองกดเลย • + = ใช้ข้อความนี้", #items)
+		for i, it in ipairs(items) do
+			local sg = it.btn:FindFirstAncestorOfClass("ScreenGui")
+			local row = textRow(list, it.text, (sg and sg.Name or "?") .. " › " .. it.btn.Name, 72)
+			row.LayoutOrder = i
+			miniBtn(row, "กด", -70, 34, UI.accent(), function()
+				local ok = UI.guiClick(it.btn)
+				sendNotification("GUI Clicker", (ok and "กดแล้ว: " or "กดไม่ได้: ") .. it.text, ok and UI.accent() or Color3.fromRGB(255, 80, 80))
+			end)
+			miniBtn(row, "+", -32, 26, Color3.fromRGB(60, 70, 95), function()
+				local word = string.match(it.text, "^([^•]+)") or it.text
+				word = string.match(word, "^%s*(.-)%s*$")
+				if string.sub(word, 1, 1) == "[" then word = it.btn.Name end
+				local cur = tostring(state.guiAutoFilter or "")
+				state.guiAutoFilter = (cur == "") and word or (cur .. ", " .. word)
+				local box = UI.filterBoxes and UI.filterBoxes["ข้อความบนปุ่ม (คั่นด้วย ,)"]
+				if box and box.Parent then box.Text = state.guiAutoFilter end
+				UI.copy(word)
+				sendNotification("GUI Clicker", "เพิ่ม \"" .. word .. "\" แล้ว (คัดลอกไว้ด้วย ใช้ในขั้น Auto Farm / Auto Shop ได้)", UI.accent())
+			end)
+		end
+		if #items == 0 then UI.hintLabel(list, "ไม่เจอปุ่มบนจอ • เปิดหน้าร้าน/หน้าต่างของเกมก่อน แล้วกดรีเฟรช") end
+	end
+	UI.button(w.content, "⟳  รีเฟรช", "ghost", rebuild)
+	rebuild()
+end
+
+-- =====================================================================
+-- 2) LOOT SNIPER: ดักของเกิดใหม่
+-- =====================================================================
+UI.SNIPER_TOGGLE = "Loot Sniper (ดักของเกิดใหม่)"
+UI._snipe = {queue = {}, seen = setmetatable({}, {__mode = "k"}), lastNotif = {}}
+local function snipeLog(name, pos)
+	if type(state.sniperLog) ~= "table" then state.sniperLog = {} end
+	table.insert(state.sniperLog, 1, {n = name, t = os.time(), x = math.floor(pos.X), y = math.floor(pos.Y), z = math.floor(pos.Z)})
+	while #state.sniperLog > 80 do table.remove(state.sniperLog) end
+end
+local function grab(obj)
+	local S = UI._snipe
+	local pos = instPos(obj)
+	local root = UI.getRoot()
+	if not pos or not root then return end
+	hold(true)
+	local back = root.CFrame
+	local alive = function() return state.sniperOn and obj.Parent ~= nil and scriptAlive end
+	goTo(pos, (state.sniperAction == "เดินไปเก็บ") and "เดิน" or "วาร์ป", alive)
+	local t0 = os.clock()
+	while os.clock() - t0 < 1.6 and obj.Parent do
+		root = UI.getRoot()
+		if not root then break end
+		local parts = {}
+		if obj:IsA("BasePart") then table.insert(parts, obj) end
+		for _, d in ipairs(obj:GetDescendants()) do
+			if d:IsA("ProximityPrompt") and d.Enabled and UI.firePrompt then
+				UI.firePrompt(d)
+			elseif d:IsA("ClickDetector") and type(fireclickdetector) == "function" then
+				pcall(fireclickdetector, d)
+			elseif d:IsA("BasePart") and #parts < 10 then
+				table.insert(parts, d)
+			end
+		end
+		if type(firetouchinterest) == "function" then
+			for _, p in ipairs(parts) do
+				pcall(function()
+					firetouchinterest(p, root, 0)
+					firetouchinterest(p, root, 1)
+				end)
+			end
+		end
+		task.wait(0.4)
+	end
+	S.grabbed = (S.grabbed or 0) + (obj.Parent and 0 or 1)
+	if state.sniperReturn ~= false then
+		task.wait(0.2)
+		root = UI.getRoot()
+		if root then
+			if UI._undo then UI._undo.skipUntil = os.clock() + 2 end
+			root.AssemblyLinearVelocity = Vector3.zero
+			root.CFrame = back
+		end
+	end
+	hold(false)
+end
+local function onFound(obj, isNew)
+	local S = UI._snipe
+	if not obj.Parent or inCharacter(obj) or S.seen[obj] then return end
+	local a = obj.Parent
+	while a and a ~= Workspace do
+		if S.seen[a] then return end
+		a = a.Parent
+	end
+	S.seen[obj] = true
+	local pos = instPos(obj)
+	if not pos then return end
+	S.found = (S.found or 0) + 1
+	if isNew then snipeLog(obj.Name, pos) end
+	local root = UI.getRoot()
+	local dist = root and math.floor((pos - root.Position).Magnitude) or 0
+	if os.clock() - (S.lastNotif[obj.Name] or 0) > 3 then
+		S.lastNotif[obj.Name] = os.clock()
+		sendNotification("🎯 Loot Sniper", string.format("%s \"%s\" ห่าง %dm", isNew and "เกิดใหม่:" or "เจอ:", obj.Name, dist), Color3.fromRGB(255, 175, 25))
+		if UI.dcSend and state.sniperDiscord ~= false then
+			UI.dcSend("🎯 Loot Sniper: " .. obj.Name, string.format("%s ห่าง %d studs", isNew and "เกิดใหม่" or "เจอในแมพ", dist), Color3.fromRGB(255, 175, 25))
+		end
+	end
+	if state.sniperAction ~= "แจ้งเตือน" then
+		if #S.queue < 30 then table.insert(S.queue, obj) end
+	end
+end
+function UI.applySniper(on)
+	local S = UI._snipe
+	if S.conn then S.conn:Disconnect(); S.conn = nil end
+	S.queue = {}
+	if not on then return end
+	S.conn = Workspace.DescendantAdded:Connect(function(d)
+		if not state.sniperOn then return end
+		if not (d:IsA("BasePart") or d:IsA("Model") or d:IsA("Tool")) then return end
+		if not matchAny(d.Name, words(state.sniperFilter)) then return end
+		task.delay(0.3, function() if state.sniperOn then onFound(d, true) end end)
+	end)
+end
+function UI.sniperScanNow()
+	local ws = words(state.sniperFilter)
+	if #ws == 0 then
+		sendNotification("Loot Sniper", "ใส่ชื่อของที่จะดักก่อน", Color3.fromRGB(255, 160, 0))
+		return
+	end
+	local n = 0
+	for _, d in ipairs(Workspace:GetDescendants()) do
+		if (d:IsA("BasePart") or d:IsA("Model") or d:IsA("Tool")) and matchAny(d.Name, ws) and not inCharacter(d) then
+			local a, dup = d.Parent, false
+			while a and a ~= Workspace do
+				if matchAny(a.Name, ws) then dup = true break end
+				a = a.Parent
+			end
+			if not dup then
+				n = n + 1
+				UI._snipe.seen[d] = nil
+				if state.sniperOn then onFound(d, false) end
+			end
+		end
+	end
+	sendNotification("Loot Sniper", string.format("มีอยู่ในแมพตอนนี้ %d ชิ้น%s", n, state.sniperOn and "" or " (เปิดสวิตช์เพื่อไปเก็บ)"), UI.accent())
+end
+-- คิวไปเก็บทีละชิ้น
+task.spawn(function()
+	while scriptAlive do
+		local S = UI._snipe
+		local obj = table.remove(S.queue, 1)
+		if obj and state.sniperOn and obj.Parent then
+			pcall(grab, obj)
+			task.wait(0.3)
+		else
+			task.wait(0.3)
+		end
+	end
+end)
+function UI.openSniperLog()
+	closeOld("Phumipad_SniperLog")
+	local w = UI.window("Phumipad_SniperLog", "สถิติของเกิด", "🎯", 340)
+	local log = type(state.sniperLog) == "table" and state.sniperLog or {}
+	local groups, order = {}, {}
+	for _, e in ipairs(log) do
+		local g = groups[e.n]
+		if not g then
+			g = {name = e.n, times = {}, cells = {}, best = nil}
+			groups[e.n] = g
+			table.insert(order, g)
+		end
+		table.insert(g.times, e.t)
+		local k = math.floor(e.x / 20) .. "," .. math.floor(e.z / 20)
+		local c = g.cells[k]
+		if not c then c = {n = 0, x = e.x, y = e.y, z = e.z}; g.cells[k] = c end
+		c.n = c.n + 1
+		if not g.best or c.n > g.best.n then g.best = c end
+	end
+	table.sort(order, function(a, b) return #a.times > #b.times end)
+	local cam = Workspace.CurrentCamera
+	local list = scrollBox(w.content, cam and math.clamp(cam.ViewportSize.Y - 260, 140, 380) or 260)
+	for i, g in ipairs(order) do
+		local gap = ""
+		if #g.times >= 2 then
+			local span = g.times[1] - g.times[#g.times]
+			gap = string.format(" • เกิดทุก ~%d นาที", math.max(1, math.floor(span / (#g.times - 1) / 60 + 0.5)))
+		end
+		local row = textRow(list, g.name .. "  ×" .. #g.times, "ล่าสุด " .. os.date("%H:%M", g.times[1]) .. gap .. (g.best and string.format(" • จุดบ่อยสุด ×%d", g.best.n) or ""), 64)
+		row.LayoutOrder = i
+		miniBtn(row, "ไปจุดนั้น", -62, 58, UI.accent(), function()
+			if g.best then tpTo(Vector3.new(g.best.x, g.best.y, g.best.z)) end
+		end)
+	end
+	if #order == 0 then UI.hintLabel(list, "ยังไม่มีประวัติ • เปิด Loot Sniper ทิ้งไว้ จะจดทุกครั้งที่ของเกิดใหม่") end
+	UI.button(w.content, "🗑  ล้างประวัติ", "ghost", function()
+		state.sniperLog = {}
+		w.close()
+		sendNotification("Loot Sniper", "ล้างประวัติแล้ว", UI.accent())
+	end)
+end
+
+-- =====================================================================
+-- 3) SERVER SNIPER: ย้ายเซิร์ฟจนเจอเซิร์ฟที่ต้องการ
+-- =====================================================================
+local function fetchServers()
+	local list, cursor = {}, nil
+	for _ = 1, 3 do
+		local url = string.format("https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Asc&limit=100%s",
+			game.PlaceId, cursor and ("&cursor=" .. cursor) or "")
+		local ok, body = pcall(function() return game:HttpGet(url) end)
+		if not ok or type(body) ~= "string" then break end
+		local ok2, data = pcall(function() return HttpService:JSONDecode(body) end)
+		if not ok2 or type(data) ~= "table" or type(data.data) ~= "table" then break end
+		for _, sv in ipairs(data.data) do
+			local playing, maxP = tonumber(sv.playing), tonumber(sv.maxPlayers)
+			if sv.id ~= game.JobId and playing and maxP and playing < maxP then table.insert(list, sv) end
+		end
+		cursor = data.nextPageCursor
+		if not cursor then break end
+	end
+	return list
+end
+function UI.ssConditionsText()
+	local t = {}
+	if (tonumber(state.ssMaxPlayers) or 0) > 0 then table.insert(t, "คน ≤ " .. state.ssMaxPlayers) end
+	if (tonumber(state.ssMaxPing) or 0) > 0 then table.insert(t, "Ping ≤ " .. state.ssMaxPing) end
+	if state.ssNoStaff then table.insert(t, "ไม่มีทีมงาน") end
+	if (state.ssObject or "") ~= "" then table.insert(t, "มี \"" .. state.ssObject .. "\"") end
+	return #t > 0 and table.concat(t, " • ") or "ยังไม่ได้ตั้งเงื่อนไข"
+end
+-- เช็คเซิร์ฟที่อยู่ตอนนี้
+function UI.ssCheckHere()
+	local fails = {}
+	local maxP = tonumber(state.ssMaxPlayers) or 0
+	if maxP > 0 and #Players:GetPlayers() > maxP then table.insert(fails, "คนเยอะ " .. #Players:GetPlayers()) end
+	if state.ssNoStaff and UI.isLikelyStaff then
+		for _, p in ipairs(Players:GetPlayers()) do
+			if p ~= player and UI.isLikelyStaff(p) then table.insert(fails, "มีทีมงาน " .. p.Name) break end
+		end
+	end
+	local obj = tostring(state.ssObject or "")
+	if obj ~= "" then
+		local ws, found = words(obj), false
+		for _ = 1, 4 do
+			for _, d in ipairs(Workspace:GetDescendants()) do
+				if matchAny(d.Name, ws) and not inCharacter(d) then found = true break end
+			end
+			if found then break end
+			task.wait(2) -- เผื่อแมพยังโหลดไม่ครบ
+		end
+		if not found then table.insert(fails, "ไม่มี \"" .. obj .. "\"") end
+	end
+	return #fails == 0, table.concat(fails, ", ")
+end
+function UI.ssHop()
+	if not state.ssActive then return end
+	local maxTries = math.clamp(tonumber(state.ssMaxTries) or 30, 1, 200)
+	if (tonumber(state.ssTries) or 0) >= maxTries then
+		state.ssActive = false
+		saveConfig(true)
+		sendNotification("Server Sniper", "ลองครบ " .. maxTries .. " เซิร์ฟแล้ว ยังไม่เจอ • หยุดค้นหา", Color3.fromRGB(255, 80, 80))
+		if UI.dcSend then UI.dcSend("🌐 Server Sniper หยุด", "ลองครบ " .. maxTries .. " เซิร์ฟแล้วยังไม่เจอ", Color3.fromRGB(255, 80, 80)) end
+		return
+	end
+	local servers = fetchServers()
+	local visited = {}
+	if type(state.ssVisited) ~= "table" then state.ssVisited = {} end
+	for _, id in ipairs(state.ssVisited) do visited[id] = true end
+	local maxP = tonumber(state.ssMaxPlayers) or 0
+	local maxPing = tonumber(state.ssMaxPing) or 0
+	local cand = {}
+	for _, sv in ipairs(servers) do
+		if not visited[sv.id]
+			and (maxP <= 0 or sv.playing <= maxP)
+			and (maxPing <= 0 or not tonumber(sv.ping) or tonumber(sv.ping) <= maxPing) then
+			table.insert(cand, sv)
+		end
+	end
+	if #cand == 0 then
+		sendNotification("Server Sniper", "ตอนนี้ไม่มีเซิร์ฟที่ตรงเงื่อนไข จะลองใหม่ใน 20 วิ", Color3.fromRGB(255, 160, 0))
+		task.delay(20, function() if state.ssActive and scriptAlive then UI.ssHop() end end)
+		return
+	end
+	table.sort(cand, function(a, b) return a.playing < b.playing end)
+	local pick = cand[math.random(1, math.min(5, #cand))]
+	table.insert(state.ssVisited, 1, game.JobId)
+	table.insert(state.ssVisited, 1, pick.id)
+	while #state.ssVisited > 40 do table.remove(state.ssVisited) end
+	state.ssTries = (tonumber(state.ssTries) or 0) + 1
+	saveConfig(true)
+	sendNotification("🌐 Server Sniper", string.format("ครั้งที่ %d • ย้ายไปเซิร์ฟ %d/%d คน", state.ssTries, pick.playing, pick.maxPlayers), UI.accent())
+	task.wait(1)
+	local ok = pcall(function() TeleportService:TeleportToPlaceInstance(game.PlaceId, pick.id, player) end)
+	if not ok then task.delay(5, function() if state.ssActive and scriptAlive then UI.ssHop() end end) end
+end
+UI._ssFailConn = TeleportService.TeleportInitFailed:Connect(function(p)
+	if p == player and state.ssActive and scriptAlive then
+		task.delay(5, function() if state.ssActive and scriptAlive then UI.ssHop() end end)
+	end
+end)
+local function ssFound()
+	state.ssActive = false
+	saveConfig(true)
+	local msg = string.format("ลอง %d เซิร์ฟ • %d คนในเซิร์ฟ • %s", tonumber(state.ssTries) or 0, #Players:GetPlayers(), UI.ssConditionsText())
+	sendNotification("🎯 เจอเซิร์ฟที่ต้องการแล้ว!", msg, Color3.fromRGB(0, 230, 140))
+	if UI.dcSend then UI.dcSend("🎯 Server Sniper: เจอเซิร์ฟแล้ว", msg, Color3.fromRGB(0, 230, 140)) end
+end
+function UI.ssStart()
+	if not state.autoReexec or not (UI.buildReexecCode and UI.buildReexecCode()) or not (UI.queueFn and UI.queueFn()) then
+		sendNotification("Server Sniper", "ต้องเปิด 'รันสคริปต์ซ้ำหลังย้ายเซิร์ฟ' + ใส่วิธีโหลดสคริปต์ก่อน (แท็บ Server) ไม่งั้นย้ายแล้วจะไม่ค้นหาต่อ", Color3.fromRGB(255, 80, 80))
+		return
+	end
+	state.ssActive = true
+	state.ssTries = 0
+	state.ssVisited = {}
+	saveConfig(true)
+	sendNotification("🌐 Server Sniper", "เริ่มค้นหา: " .. UI.ssConditionsText(), UI.accent())
+	task.spawn(function()
+		local ok, why = UI.ssCheckHere()
+		if not state.ssActive then return end
+		if ok then ssFound() else
+			sendNotification("Server Sniper", "เซิร์ฟนี้ไม่ผ่าน: " .. why, Color3.fromRGB(255, 160, 0))
+			UI.ssHop()
+		end
+	end)
+end
+function UI.ssStop()
+	state.ssActive = false
+	saveConfig(true)
+	sendNotification("Server Sniper", "หยุดค้นหาแล้ว", UI.accent())
+end
+-- เรียกตอนสคริปต์เริ่ม (หลังย้ายมาเซิร์ฟใหม่)
+function UI.ssResume()
+	if not state.ssActive then return end
+	task.spawn(function()
+		task.wait(6)
+		if not state.ssActive or not scriptAlive then return end
+		local ok, why = UI.ssCheckHere()
+		if not state.ssActive then return end
+		if ok then ssFound() else
+			sendNotification("Server Sniper", "ไม่ผ่าน (" .. why .. ") • ย้ายต่อ...", Color3.fromRGB(255, 160, 0))
+			UI.ssHop()
+		end
+	end)
+end
+
+-- =====================================================================
+-- 5) AUTO SHOP: ซื้อ/ขายตามกฎ
+-- =====================================================================
+UI.SHOP_TOGGLE = "Auto Shop (ซื้อ/ขายตามกฎ)"
+UI.SHOP_CONDS = {"เงิน ≥", "ของในกระเป๋า ≥", "ทุก ? นาที"}
+UI._shop = {last = {}}
+function UI.bagCount()
+	local n = 0
+	local bp = player:FindFirstChildOfClass("Backpack")
+	if bp then
+		for _, t in ipairs(bp:GetChildren()) do if t:IsA("Tool") then n = n + 1 end end
+	end
+	local char = player.Character
+	if char then
+		for _, t in ipairs(char:GetChildren()) do if t:IsA("Tool") then n = n + 1 end end
+	end
+	return n
+end
+local function shopCond(r, idx)
+	local v = tonumber(r.val) or 0
+	if r.cond == "เงิน ≥" then
+		local m = UI.mainStatValue and UI.mainStatValue()
+		return m ~= nil and m >= v
+	elseif r.cond == "ของในกระเป๋า ≥" then
+		return UI.bagCount() >= v
+	elseif r.cond == "ทุก ? นาที" then
+		return os.clock() - (UI._shop.last[idx] or UI.sessionStart or 0) >= math.max(v, 0.5) * 60
+	end
+	return false
+end
+function UI.shopRun(r)
+	local root = UI.getRoot()
+	if not root then return false end
+	hold(true)
+	UI._shop.busy = true
+	local back = root.CFrame
+	local alive = function() return scriptAlive end
+	local cf = nil
+	if r.wp then
+		cf = state.savedPositions[tonumber(r.wp) or -1]
+		if typeof(cf) ~= "CFrame" and r.wpName then
+			for i, nm in pairs(state.savedNames) do
+				if nm == r.wpName and typeof(state.savedPositions[i]) == "CFrame" then cf = state.savedPositions[i] break end
+			end
+		end
+	end
+	if typeof(cf) == "CFrame" then
+		goTo(cf.Position, r.move or "วาร์ป", alive)
+		task.wait(0.6)
+	end
+	if (r.prompt or "") ~= "" then
+		root = UI.getRoot()
+		local ws, best, bestD = words(r.prompt), nil, 25
+		if root then
+			for _, pr in ipairs(Workspace:GetDescendants()) do
+				if pr:IsA("ProximityPrompt") and pr.Enabled then
+					local p = instPos(pr.Parent)
+					local m = pr:FindFirstAncestorOfClass("Model")
+					local hay = pr.ActionText .. " " .. pr.ObjectText .. " " .. pr.Parent.Name .. " " .. (m and m.Name or "")
+					if p and matchAny(hay, ws) then
+						local d = (p - root.Position).Magnitude
+						if d < bestD then best, bestD = pr, d end
+					end
+				end
+			end
+		end
+		if best and UI.firePrompt then
+			UI.firePrompt(best)
+			task.wait(1)
+		else
+			sendNotification("Auto Shop", "ไม่เจอปุ่มโต้ตอบ \"" .. r.prompt .. "\" ใกล้ๆ", Color3.fromRGB(255, 160, 0))
+		end
+	end
+	local clicked = 0
+	for txt in string.gmatch(tostring(r.buttons or ""), "[^,]+") do
+		txt = string.match(txt, "^%s*(.-)%s*$")
+		if txt ~= "" then
+			local ok = UI.guiClickText(txt, 4)
+			if ok then clicked = clicked + 1 else
+				sendNotification("Auto Shop", "ไม่เจอปุ่ม \"" .. txt .. "\" บนจอ", Color3.fromRGB(255, 160, 0))
+			end
+			task.wait(0.6)
+		end
+	end
+	if r.back ~= false then
+		root = UI.getRoot()
+		if root then
+			if UI._undo then UI._undo.skipUntil = os.clock() + 2 end
+			root.AssemblyLinearVelocity = Vector3.zero
+			root.CFrame = back
+		end
+	end
+	UI._shop.busy = false
+	hold(false)
+	return true, clicked
+end
+task.spawn(function()
+	while scriptAlive do
+		task.wait(2)
+		if state.shopOn and type(state.shopRules) == "table" and not UI._shop.busy then
+			for i, r in ipairs(state.shopRules) do
+				if not state.shopOn then break end
+				local cd = math.max(tonumber(r.cd) or 30, 5)
+				if os.clock() - (UI._shop.last[i] or -1e9) >= cd and shopCond(r, i) then
+					UI._shop.last[i] = os.clock()
+					sendNotification("🛒 Auto Shop", "ทำกฎ \"" .. tostring(r.name) .. "\"", UI.accent())
+					pcall(UI.shopRun, r)
+				end
+			end
+		end
+	end
+end)
+
+function UI.openShopEditor(index)
+	closeOld("Phumipad_ShopEditor")
+	if type(state.shopRules) ~= "table" then state.shopRules = {} end
+	local src = state.shopRules[index or -1]
+	local r = {}
+	for k, v in pairs(src or {name = "กฎร้านค้า " .. (#state.shopRules + 1), cond = "ของในกระเป๋า ≥", val = 10, move = "วาร์ป", prompt = "", buttons = "", back = true, cd = 30}) do r[k] = v end
+	local w = UI.window("Phumipad_ShopEditor", index and "แก้กฎร้านค้า" or "เพิ่มกฎร้านค้า", "🛒", 350)
+	local cam = Workspace.CurrentCamera
+	local body = scrollBox(w.content, cam and math.clamp(cam.ViewportSize.Y - 190, 260, 560) or 420)
+	local boxes = {}
+	boxes.name = UI.filterRow(body, "ชื่อกฎ", r.name, "เช่น ขายของ", function(v) r.name = v end)
+	local condLbl = addSectionLabel(body, "เมื่อไหร่: " .. r.cond)
+	addPresetChips(body, UI.SHOP_CONDS, function(v) r.cond = v; condLbl.Text = "เมื่อไหร่: " .. v end)
+	boxes.val = UI.filterRow(body, "ค่า (เงิน / จำนวนของ / นาที)", tostring(r.val or 0), "เช่น 10000", function(v) r.val = tonumber(v) or r.val end)
+	local wpLbl = addSectionLabel(body, "ไปที่จุดวาร์ป: " .. tostring(r.wpName or "ไม่ต้องไป (ร้านอยู่ใกล้/เปิดจากเมนู)"))
+	local names, idxs = {"ไม่ต้องไป"}, {false}
+	local keys = {}
+	for i, cf in pairs(state.savedPositions) do if typeof(cf) == "CFrame" then table.insert(keys, i) end end
+	table.sort(keys)
+	for _, i in ipairs(keys) do
+		table.insert(names, tostring(state.savedNames[i] or ("Spot " .. i)))
+		table.insert(idxs, i)
+	end
+	for k = 1, math.min(#names, 12), 3 do
+		local chunk = {}
+		for j = k, math.min(k + 2, #names) do table.insert(chunk, names[j]) end
+		addPresetChips(body, chunk, function(v)
+			for j, nm in ipairs(names) do
+				if nm == v then
+					if idxs[j] then r.wp, r.wpName = idxs[j], nm else r.wp, r.wpName = nil, nil end
+				end
+			end
+			wpLbl.Text = "ไปที่จุดวาร์ป: " .. v
+		end)
+	end
+	local moveLbl = addSectionLabel(body, "วิธีไป: " .. tostring(r.move or "วาร์ป"))
+	addPresetChips(body, {"วาร์ป", "เดิน"}, function(v) r.move = v; moveLbl.Text = "วิธีไป: " .. v end)
+	boxes.prompt = UI.filterRow(body, "กดปุ่มโต้ตอบ (E) ชื่อ", r.prompt or "", "ว่าง = ไม่กด เช่น Shop, Sell", function(v) r.prompt = v end)
+	boxes.buttons = UI.filterRow(body, "แล้วกดปุ่มบนจอตามลำดับ", r.buttons or "", "เช่น Sell All, Confirm", function(v) r.buttons = v end)
+	local backLbl = addSectionLabel(body, "เสร็จแล้ว: " .. ((r.back ~= false) and "กลับที่เดิม" or "อยู่ที่ร้าน"))
+	addPresetChips(body, {"กลับที่เดิม", "อยู่ที่ร้าน"}, function(v) r.back = (v == "กลับที่เดิม"); backLbl.Text = "เสร็จแล้ว: " .. v end)
+	boxes.cd = UI.filterRow(body, "พักก่อนทำซ้ำ (วินาที)", tostring(r.cd or 30), "30", function(v) r.cd = math.max(5, tonumber(v) or 30) end)
+	UI.button(body, "🖲  ดูปุ่มบนจอเกมตอนนี้ (หาชื่อปุ่ม)", "ghost", function() UI.openGuiList() end)
+	UI.hintLabel(body, "ตัวอย่างขายของ: เมื่อ 'ของในกระเป๋า ≥ 10' → ไปจุด 'ร้านค้า' → กด E 'Sell' → กดปุ่ม 'Sell All, Confirm' → กลับที่เดิม • ตัวอย่างอัปเกรด: 'เงิน ≥ 10000' → กดปุ่ม 'Upgrade' • Auto Farm จะหยุดรอระหว่างทำกฎ")
+	UI.buttonPair(w.content, "💾  บันทึกกฎ", "primary", function()
+		r.name = boxes.name.Text ~= "" and boxes.name.Text or r.name
+		r.val = tonumber(boxes.val.Text) or r.val
+		r.prompt = boxes.prompt.Text
+		r.buttons = boxes.buttons.Text
+		r.cd = math.max(5, tonumber(boxes.cd.Text) or r.cd or 30)
+		if (r.prompt or "") == "" and (r.buttons or "") == "" then
+			sendNotification("Auto Shop", "ใส่ปุ่มโต้ตอบหรือปุ่มบนจออย่างน้อย 1 อย่าง", Color3.fromRGB(255, 160, 0))
+			return
+		end
+		if index and state.shopRules[index] then state.shopRules[index] = r else table.insert(state.shopRules, r) end
+		if UI.rebuildShopList then pcall(UI.rebuildShopList) end
+		sendNotification("🛒 บันทึกกฎแล้ว", tostring(r.name), UI.accent())
+		w.close()
+	end, "ยกเลิก", "ghost", function() w.close() end)
 end
 end
 
@@ -12177,6 +13005,42 @@ for k, v in pairs({
 	["ความทึบพื้นหลัง HUD (%)"] = "HUD background opacity (%)",
 	["ขนาด HUD (%)"] = "HUD size (%)",
 	["↺  รีเซ็ตตำแหน่ง HUD"] = "↺  Reset HUD positions"
+}) do UI.I18N[k] = v end
+
+-- ---------- v3.16: คำอธิบาย + คำแปล ----------
+UI.INFO["GUI Clicker อัตโนมัติ (กดทุก ? วิ)"] = {use = "ใส่ข้อความบนปุ่มของเกม (เช่น Claim, Skip) แล้วเปิด จะกดปุ่มที่มองเห็นและข้อความตรงให้ทุกกี่วินาทีที่ตั้ง",
+	how = "ค้นปุ่มทุกปุ่มใน GUI ของเกมที่มองเห็นอยู่ เทียบข้อความบนปุ่ม+ข้อความข้างใน+ชื่อปุ่ม แล้วกดด้วยสัญญาณของปุ่มโดยตรง (ถ้า executor รองรับ) ไม่งั้นจำลองแตะกลางปุ่ม",
+	note = "ไม่กดปุ่มของ Phumipad เอง • กดได้สูงสุด 5 ปุ่มต่อรอบ"}
+UI.INFO["Loot Sniper (ดักของเกิดใหม่)"] = {use = "ใส่ชื่อของ (เช่น Chest, Rare) แล้วเปิด ทุกครั้งที่ของชื่อนี้เกิดใหม่ในแมพจะแจ้งเตือน และไปเก็บให้ตามที่เลือก",
+	how = "ดักจากการเพิ่มวัตถุใหม่ใน Workspace (ไม่สแกนวน กินเครื่องน้อย) • เก็บด้วยการกด E / คลิก / แตะตัว • ทำทีละชิ้นตามคิว แล้วกลับที่เดิม",
+	note = "จดประวัติทุกครั้งที่เกิด ดูได้ใน 'สถิติของเกิด' • Auto Farm หยุดรอระหว่างไปเก็บ"}
+UI.INFO["Auto Shop (ซื้อ/ขายตามกฎ)"] = {use = "เพิ่มกฎ เช่น ของในกระเป๋า ≥ 10 → ไปจุด 'ร้าน' → กด E 'Sell' → กดปุ่ม 'Sell All' แล้วเปิดสวิตช์",
+	how = "เช็คทุก 2 วิ เมื่อเงื่อนไขจริงและพ้นเวลาพัก จะทำกฎนั้น (ไปจุด → กด E → กดปุ่มบนจอตามลำดับ → กลับ) • Auto Farm หยุดรอระหว่างทำ",
+	note = "ใช้ 'ดูปุ่มบนจอเกมตอนนี้' หาชื่อปุ่มของร้าน • ปุ่ม 'ลอง' ทดสอบกฎได้ทันที"}
+for k, v in pairs({
+	["GUI Clicker (กดปุ่มบนจอเกม)"] = "GUI Clicker (press game buttons)",
+	["ข้อความบนปุ่ม (คั่นด้วย ,)"] = "Button text (comma separated)",
+	["GUI Clicker อัตโนมัติ (กดทุก ? วิ)"] = "Auto GUI Clicker (every ? s)",
+	["🔍 ดูปุ่มบนจอตอนนี้"] = "🔍 List on-screen buttons",
+	["กดครั้งเดียว"] = "Press once",
+	["Loot Sniper (ดักของเกิดใหม่)"] = "Loot Sniper (new spawns)",
+	["ชื่อของที่จะดัก (คั่นด้วย ,)"] = "Item names to snipe",
+	["Sniper: เก็บแล้วกลับที่เดิม"] = "Sniper: return after grab",
+	["Sniper: ส่งเข้า Discord ด้วย"] = "Sniper: send to Discord",
+	["🔍 หาที่มีอยู่ตอนนี้"] = "🔍 Find existing",
+	["📊 สถิติของเกิด"] = "📊 Spawn stats",
+	["Auto Shop (ซื้อ/ขายตามกฎ)"] = "Auto Shop (rule-based)",
+	["+  เพิ่มกฎร้านค้า"] = "+  Add shop rule",
+	["💾  บันทึกกฎ"] = "💾  Save rule",
+	["Server Sniper (หาเซิร์ฟที่ต้องการ)"] = "Server Sniper",
+	["คนในเซิร์ฟไม่เกิน (0 = ไม่สน)"] = "Max players (0 = any)",
+	["Ping ไม่เกิน ms (0 = ไม่สน)"] = "Max ping ms (0 = any)",
+	["ต้องมีวัตถุชื่อ (ว่าง = ไม่สน)"] = "Must have object",
+	["Server Sniper: ต้องไม่มีทีมงาน"] = "Server Sniper: no staff",
+	["ลองสูงสุด (เซิร์ฟ)"] = "Max tries (servers)",
+	["▶ เริ่มค้นหา"] = "▶ Start search",
+	["⏹ หยุด"] = "⏹ Stop",
+	["⟳  รีเฟรช"] = "⟳  Refresh"
 }) do UI.I18N[k] = v end
 
 -- [TAB 1] MOVEMENT 🏃 (Default)  (v3.3: แบ่งหมวดพับ/กางได้)
@@ -15182,6 +16046,162 @@ do
 		UI.openDiscover()
 	end)
 	UI.hintLabel(discSec, "1) สแกน: หาปุ่มโต้ตอบ วัตถุคลิกได้ และของบนพื้นทั้งแมพ จัดกลุ่มตามชื่อ  2) ทดสอบ: วาร์ปไปลองกดทีละอย่าง แล้ววัดว่าเงินขึ้นเท่าไร  3) สร้างลูป Auto Farm จาก 3 อย่างที่ทำเงินต่อวินาทีดีที่สุด")
+
+	-- ---------- v3.16 หมวด: GUI Clicker ----------
+	local guiSec = UI.section(autoPage, "auto_guiclick", "🖲", "GUI Clicker (กดปุ่มบนจอเกม)", function()
+		return state.guiAutoOn and "ON" or nil
+	end)
+	UI.filterRow(guiSec, "ข้อความบนปุ่ม (คั่นด้วย ,)", state.guiAutoFilter, "เช่น Claim, Skip, รับรางวัล", function(v)
+		state.guiAutoFilter = v
+	end)
+	addInputToggleRow(guiSec, "GUI Clicker อัตโนมัติ (กดทุก ? วิ)", state.guiAutoEvery, false, function(_, render)
+		if not state.guiAutoOn and (state.guiAutoFilter or "") == "" then
+			sendNotification("GUI Clicker", "ใส่ข้อความบนปุ่มก่อน", Color3.fromRGB(255, 160, 0))
+			render(false)
+			return
+		end
+		state.guiAutoOn = not state.guiAutoOn
+		render(state.guiAutoOn)
+	end, function(v) state.guiAutoEvery = math.clamp(v, 0.3, 600) end)
+	UI.buttonPair(guiSec, "🔍 ดูปุ่มบนจอตอนนี้", "primary", function() UI.openGuiList() end,
+		"กดครั้งเดียว", "ghost", function()
+			if (state.guiAutoFilter or "") == "" then
+				sendNotification("GUI Clicker", "ใส่ข้อความบนปุ่มก่อน", Color3.fromRGB(255, 160, 0))
+				return
+			end
+			task.spawn(function()
+				local ok, txt = UI.guiClickText(state.guiAutoFilter, 1)
+				sendNotification("GUI Clicker", ok and ("กดแล้ว: " .. tostring(txt)) or "ไม่เจอปุ่มที่ตรงบนจอ", ok and UI.accent() or Color3.fromRGB(255, 160, 0))
+			end)
+		end)
+	UI.hintLabel(guiSec, "ใช้ข้ามบทสนทนา รับรางวัล กดขายทั้งหมด ฯลฯ • กด 'ดูปุ่มบนจอ' เพื่อดูชื่อปุ่มทั้งหมดแล้วแตะ + เพิ่มได้เลย • ใน Auto Farm มีขั้น '🖲 กดปุ่มบนจอ' ด้วย")
+
+	-- ---------- v3.16 หมวด: Loot Sniper ----------
+	local snipeSec = UI.section(autoPage, "auto_sniper", "🎯", "Loot Sniper (ดักของเกิดใหม่)", function()
+		if not state.sniperOn then return nil end
+		return (UI._snipe.found or 0) .. " เจอ"
+	end)
+	UI.filterRow(snipeSec, "ชื่อของที่จะดัก (คั่นด้วย ,)", state.sniperFilter, "เช่น Chest, Rare, Boss", function(v)
+		state.sniperFilter = v
+	end)
+	addToggleRow(snipeSec, UI.SNIPER_TOGGLE, false, function(_, render)
+		if not state.sniperOn and (state.sniperFilter or "") == "" then
+			sendNotification("Loot Sniper", "ใส่ชื่อของที่จะดักก่อน", Color3.fromRGB(255, 160, 0))
+			render(false)
+			return
+		end
+		state.sniperOn = not state.sniperOn
+		render(state.sniperOn)
+		UI.applySniper(state.sniperOn)
+	end)
+	local snActLbl = addSectionLabel(snipeSec, "เจอแล้วให้: " .. tostring(state.sniperAction))
+	addPresetChips(snipeSec, {"แจ้งเตือน", "วาร์ปไปเก็บ", "เดินไปเก็บ"}, function(v)
+		state.sniperAction = v
+		snActLbl.Text = "เจอแล้วให้: " .. v
+	end)
+	addToggleRow(snipeSec, "Sniper: เก็บแล้วกลับที่เดิม", state.sniperReturn ~= false, function(_, render)
+		state.sniperReturn = not (state.sniperReturn ~= false)
+		render(state.sniperReturn)
+	end)
+	addToggleRow(snipeSec, "Sniper: ส่งเข้า Discord ด้วย", state.sniperDiscord ~= false, function(_, render)
+		state.sniperDiscord = not (state.sniperDiscord ~= false)
+		render(state.sniperDiscord)
+	end)
+	UI.buttonPair(snipeSec, "🔍 หาที่มีอยู่ตอนนี้", "ghost", function() UI.sniperScanNow() end,
+		"📊 สถิติของเกิด", "ghost", function() UI.openSniperLog() end)
+	UI.hintLabel(snipeSec, "ดักเฉพาะของที่ 'เกิดใหม่' หลังเปิดสวิตช์ (กด 'หาที่มีอยู่ตอนนี้' เพื่อเก็บของที่อยู่ก่อนแล้ว) • ไปเก็บทีละชิ้นตามคิว Auto Farm จะหยุดรอระหว่างนั้น • สถิติบอกว่าแต่ละอย่างเกิดถี่แค่ไหนและเกิดตรงไหนบ่อย")
+
+	-- ---------- v3.16 หมวด: Auto Shop ----------
+	local shopSec = UI.section(autoPage, "auto_shop", "🛒", "Auto Shop (ซื้อ/ขายตามกฎ)", function()
+		local n = type(state.shopRules) == "table" and #state.shopRules or 0
+		if n == 0 then return nil end
+		return state.shopOn and (n .. " กฎ ON") or (n .. " กฎ")
+	end)
+	addToggleRow(shopSec, UI.SHOP_TOGGLE, false, function(_, render)
+		if not state.shopOn and (type(state.shopRules) ~= "table" or #state.shopRules == 0) then
+			sendNotification("Auto Shop", "ยังไม่มีกฎ • กด '+ เพิ่มกฎร้านค้า' ก่อน", Color3.fromRGB(255, 160, 0))
+			render(false)
+			return
+		end
+		state.shopOn = not state.shopOn
+		render(state.shopOn)
+	end)
+	local shopHolder = Instance.new("Frame")
+	shopHolder.Size = UDim2.new(1, 0, 0, 0)
+	shopHolder.AutomaticSize = Enum.AutomaticSize.Y
+	shopHolder.BackgroundTransparency = 1
+	shopHolder.LayoutOrder = getOrder()
+	shopHolder.Parent = shopSec
+	do
+		local l = Instance.new("UIListLayout")
+		l.SortOrder = Enum.SortOrder.LayoutOrder
+		l.Padding = UDim.new(0, 6)
+		l.Parent = shopHolder
+	end
+	function UI.rebuildShopList()
+		UI.clearChildren(shopHolder)
+		if type(state.shopRules) ~= "table" then state.shopRules = {} end
+		for i, r in ipairs(state.shopRules) do
+			local row = UI.card(shopHolder, 52)
+			row.LayoutOrder = i
+			row:SetAttribute("PPNoCompact", true)
+			local t = Instance.new("TextLabel")
+			t.Size = UDim2.new(1, -150, 0, 20)
+			t.Position = UDim2.new(0, 12, 0, 7)
+			t.BackgroundTransparency = 1
+			t.Text = "🛒 " .. tostring(r.name)
+			t.Font = Enum.Font.GothamBold
+			t.TextSize = 13
+			t.TextXAlignment = Enum.TextXAlignment.Left
+			t.TextTruncate = Enum.TextTruncate.AtEnd
+			t.Parent = row
+			UI.bind(t, "TextColor3", "text")
+			local s = Instance.new("TextLabel")
+			s.Size = UDim2.new(1, -150, 0, 16)
+			s.Position = UDim2.new(0, 12, 0, 28)
+			s.BackgroundTransparency = 1
+			s.Text = string.format("%s %s → %s%s", tostring(r.cond), tostring(r.val), r.wpName and (r.wpName .. " → ") or "",
+				((r.prompt or "") ~= "" and ("E:" .. r.prompt .. " ") or "") .. (r.buttons or ""))
+			s.Font = Enum.Font.GothamMedium
+			s.TextSize = 10.5
+			s.TextXAlignment = Enum.TextXAlignment.Left
+			s.TextTruncate = Enum.TextTruncate.AtEnd
+			s.Parent = row
+			UI.bind(s, "TextColor3", "sub")
+			for k, spec in ipairs({{"ลอง", -142, UI.accent()}, {"แก้", -94, Color3.fromRGB(90, 100, 125)}, {"ลบ", -50, Color3.fromRGB(235, 55, 80)}}) do
+				local b = Instance.new("TextButton")
+				b.Size = UDim2.new(0, k == 1 and 46 or 42, 0, 28)
+				b.Position = UDim2.new(1, spec[2], 0.5, -14)
+				b.BorderSizePixel = 0
+				b.Text = spec[1]
+				b.Font = Enum.Font.GothamBold
+				b.TextSize = 11.5
+				b.TextColor3 = Color3.fromRGB(255, 255, 255)
+				b.BackgroundColor3 = spec[3]
+				b.AutoButtonColor = false
+				b.ZIndex = 6
+				b:SetAttribute("PPNoTheme", true)
+				b.Parent = row
+				UI.corner(b, "full")
+				b.MouseButton1Click:Connect(function()
+					if k == 1 then
+						if UI._shop.busy then return end
+						task.spawn(function() pcall(UI.shopRun, r) end)
+					elseif k == 2 then
+						UI.openShopEditor(i)
+					else
+						table.remove(state.shopRules, i)
+						UI._shop.last = {}
+						UI.rebuildShopList()
+					end
+				end)
+			end
+		end
+		if #state.shopRules == 0 then UI.hintLabel(shopHolder, "ยังไม่มีกฎ") end
+	end
+	UI.rebuildShopList()
+	UI.button(shopSec, "+  เพิ่มกฎร้านค้า", "primary", function() UI.openShopEditor(nil) end)
+	UI.hintLabel(shopSec, "แต่ละกฎ: เมื่อ (เงินถึง / ของในกระเป๋าถึง / ครบเวลา) → ไปจุดวาร์ป → กด E ที่ร้าน → กดปุ่มบนจอตามลำดับ → กลับที่เดิม • ปุ่ม 'ลอง' ทดสอบได้ทันที")
 end
 
 -- =========================================================================
@@ -16170,6 +17190,46 @@ end)
 UI.hintLabel(reexecSec, "ใส่ได้ 3 แบบ: ลิงก์ raw ของสคริปต์ (https://...), ชื่อไฟล์ในโฟลเดอร์ workspace ของ executor (เช่น phumipad.lua) หรือโค้ดเต็ม เช่น loadstring(game:HttpGet(\"...\"))()  •  executor: "
 	.. (UI.queueFn() and "รองรับ ✓" or "ไม่รองรับ ✗ (ไม่มี queue_on_teleport)"))
 
+-- ---------- v3.16 หมวด: Server Sniper ----------
+local ssSec = UI.section(serverPage, "server_sniper", "🎯", "Server Sniper (หาเซิร์ฟที่ต้องการ)", function()
+	return state.ssActive and "ค้นหาอยู่" or nil
+end)
+local ssLbl = addSectionLabel(ssSec, "")
+ssLbl.TextWrapped = true
+ssLbl.AutomaticSize = Enum.AutomaticSize.Y
+local function ssRefresh()
+	ssLbl.Text = (state.ssActive and string.format("🔎 กำลังค้นหา (ครั้งที่ %d) • ", tonumber(state.ssTries) or 0) or "เงื่อนไข: ") .. UI.ssConditionsText()
+end
+UI.filterRow(ssSec, "คนในเซิร์ฟไม่เกิน (0 = ไม่สน)", tostring(tonumber(state.ssMaxPlayers) or 0), "0", function(v)
+	state.ssMaxPlayers = math.max(0, math.floor(tonumber(v) or 0))
+	ssRefresh()
+end)
+UI.filterRow(ssSec, "Ping ไม่เกิน ms (0 = ไม่สน)", tostring(tonumber(state.ssMaxPing) or 0), "0", function(v)
+	state.ssMaxPing = math.max(0, math.floor(tonumber(v) or 0))
+	ssRefresh()
+end)
+UI.filterRow(ssSec, "ต้องมีวัตถุชื่อ (ว่าง = ไม่สน)", state.ssObject, "เช่น Boss, Meteor", function(v)
+	state.ssObject = v
+	ssRefresh()
+end)
+addToggleRow(ssSec, "Server Sniper: ต้องไม่มีทีมงาน", state.ssNoStaff, function(_, render)
+	state.ssNoStaff = not state.ssNoStaff
+	render(state.ssNoStaff)
+	ssRefresh()
+end)
+UI.inputRow(ssSec, "ลองสูงสุด (เซิร์ฟ)", state.ssMaxTries, function(v)
+	state.ssMaxTries = math.clamp(math.floor(v), 1, 200)
+end)
+UI.buttonPair(ssSec, "▶ เริ่มค้นหา", "primary", function()
+	UI.ssStart()
+	ssRefresh()
+end, "⏹ หยุด", "danger", function()
+	UI.ssStop()
+	ssRefresh()
+end)
+ssRefresh()
+UI.hintLabel(ssSec, "ช่อง 'คนไม่เกิน' กับ 'Ping' คัดจากรายชื่อเซิร์ฟก่อนย้าย • 'ไม่มีทีมงาน' กับ 'ต้องมีวัตถุ' เช็คหลังเข้าเซิร์ฟ ถ้าไม่ผ่านจะย้ายต่อเอง • ต้องเปิด 'รันสคริปต์ซ้ำหลังย้ายเซิร์ฟ' ด้านบนก่อน • เจอแล้วจะแจ้งเตือน (+Discord) และ 'เริ่มอัตโนมัติ' ของโปรไฟล์เกมจะทำงานต่อ")
+
 -- ---------- v3.8 หมวด: เตือน Ping / FPS ตก ----------
 local healthSec = UI.section(serverPage, "server_health", "📶", "เตือน Ping / FPS ตก", function()
 	return (state.pingWarn and 1 or 0) + (state.fpsWarn and 1 or 0)
@@ -16646,7 +17706,7 @@ keyBtn = addActionButton(setSecs.ui, "⌨ ปุ่มเปิด/ปิดเ�
 			state.menuKey = input.KeyCode.Name
 		end
 		keyBtn.Text = "⌨ ปุ่มเปิด/ปิดเมนู: " .. tostring(state.menuKey)
-		subTitle.Text = "v3.15.1 Universal • " .. tostring(state.menuKey)
+		subTitle.Text = "v3.16 Universal • " .. tostring(state.menuKey)
 		task.defer(function() state._capturingKey = false end)
 	end)
 end)
@@ -16815,16 +17875,24 @@ local function addPatchLogCard(versionStr, dateStr, badgeType, badgeColor, bulle
 	end
 end
 
-addPatchLogCard("v3.15 PRO", "Latest Update", "NEW", Color3.fromRGB(160, 120, 255), {
+addPatchLogCard("v3.16 PRO", "Latest Update", "NEW", Color3.fromRGB(255, 175, 25), {
+	"[NEW] 🖲 GUI Clicker: กดปุ่มบนจอเกมจากข้อความ (ข้ามบทสนทนา รับรางวัล ขายทั้งหมด) + ขั้น 'กดปุ่มบนจอ' ใน Auto Farm",
+	"[NEW] 🎯 Loot Sniper: ดักของเกิดใหม่ แจ้งเตือน/วาร์ป/เดินไปเก็บ + สถิติว่าเกิดถี่แค่ไหนและตรงไหน",
+	"[NEW] 🌐 Server Sniper (แท็บ Server): ย้ายเซิร์ฟวนจนเจอ คนน้อย / Ping ต่ำ / ไม่มีทีมงาน / มีวัตถุที่ต้องการ",
+	"[NEW] 🛒 Auto Shop: กฎซื้อ/ขายอัตโนมัติ (เงินถึง / ของเต็ม / ครบเวลา) + Auto Farm หยุดรอระหว่างทำ",
+	"[NEW] Auto Farm: เงื่อนไข 'ของในกระเป๋า ≥'"
+})
+logTarget = logOldSec
+
+addPatchLogCard("v3.15 PRO", "Previous Update", "NEW", Color3.fromRGB(160, 120, 255), {
 	"[NEW] 🧠 ฟาร์มอัจฉริยะ (แท็บ Auto): สแกนทุกอย่างที่กดได้ในแมพ ทดสอบว่าอะไรทำเงิน แล้วสร้างลูป Auto Farm ที่คุ้มสุดให้เอง",
 	"[NEW] 🔥 Heatmap รายได้ (แท็บ Earn): จดจุดที่ทำเงิน แสดงสีบนพื้นและบน Mini map สร้าง Route / ลูปฟาร์มจากจุดร้อนได้",
 	"[NEW] 📲 แจ้งเตือนเข้า Discord: รายงานรายได้พร้อมกราฟ + แอดมินเข้า ตาย ฟาร์มหยุด ถึงเป้า หลุดเซิร์ฟ",
 	"[NEW] 🧩 HUD Builder (แท็บ Visual): วิดเจ็ต 8 แบบ ลากวางได้ ปรับขนาด/ความทึบ จำตำแหน่ง",
 	"[v3.15.1] เพิ่มสวิตช์ Object Inspector ต่อจาก Object ESP ในหมวดหาของในแมพ (ซิงก์กับสวิตช์เดิมในแท็บ Util)"
 })
-logTarget = logOldSec
 
-addPatchLogCard("v3.14 PRO", "Previous Update", "NEW", Color3.fromRGB(0, 200, 220), {
+addPatchLogCard("v3.14 PRO", "Older Update", "NEW", Color3.fromRGB(0, 200, 220), {
 	"[NEW] 🧭 Pathfinding: เดินอ้อมกำแพง ขึ้นบันได กระโดดข้ามสิ่งกีดขวาง ใช้กับ Auto Farm, Route (เลือก 'เดิน (หาทาง)') และ 'แตะพื้นเพื่อเดินไป' พร้อมแสดงเส้นทางบนพื้น",
 	"[NEW] 🎬 อัดฟาร์ม: เล่นเองตามปกติแล้วแปลงเป็นลูป Auto Farm อัตโนมัติ (จดตำแหน่ง ปุ่มโต้ตอบ การคลิก เครื่องมือ และเวลารอ)",
 	"[NEW] Auto Farm มีขั้น '📌 ไปตำแหน่ง' (ใช้ตำแหน่งที่ยืนอยู่ ไม่ต้องบันทึกจุดวาร์ป)",
@@ -17000,7 +18068,7 @@ switchTab("move")
 task.spawn(function()
 	task.wait(0.08)
 	adjustPanelHeight(false)
-	sendNotification("Phumipad Pro v3.15", "ฟาร์มอัจฉริยะ + Heatmap + Discord + HUD", Color3.fromRGB(0, 225, 255))
+	sendNotification("Phumipad Pro v3.16", "GUI Clicker + Loot Sniper + Server Sniper + Auto Shop", Color3.fromRGB(0, 225, 255))
 	if configLoaded then
 		sendNotification("Config Loaded", "โหลดค่าที่บันทึกไว้ของเกมนี้แล้ว", Color3.fromRGB(0, 210, 130))
 	end
@@ -17061,6 +18129,7 @@ do
 	try(UI.heatRebuildIndex) -- v3.15
 	if state.heatShow then try(UI.applyHeatShow, true) end
 	if UI.hudCfg().on then try(UI.applyHud) end
+	try(UI.ssResume) -- v3.16
 	try(UI.rebuildPresetList)
 	try(UI.rebuildRuleSummary)
 	try(UI.rebuildFavs)
@@ -17281,6 +18350,11 @@ local function fullCleanup()
 		if UI._dcErrConn then UI._dcErrConn:Disconnect() end
 		if UI._fpsMeter.conn then UI._fpsMeter.conn:Disconnect() end
 	end)
+	pcall(function() -- v3.16
+		state.guiAutoOn, state.sniperOn, state.shopOn = false, false, false
+		UI.applySniper(false)
+		if UI._ssFailConn then UI._ssFailConn:Disconnect() end
+	end)
 	pcall(function() UI.farmStop() end)
 	if UI._qb then UI._qb.token = (UI._qb.token or 0) + 1 end -- v3.10
 	state.macroPlaying = false -- v3.9.1: หยุด Macro (คืนปุ่มบังคับให้ผู้เล่น)
@@ -17351,7 +18425,10 @@ local function fullCleanup()
 		"Phumipad_Explorer",
 		"Phumipad_GameLibrary",
 		"Phumipad_Discover",
-		"Phumipad_HUD"
+		"Phumipad_HUD",
+		"Phumipad_GuiList",
+		"Phumipad_SniperLog",
+		"Phumipad_ShopEditor"
 	}
 	for _, uiName in ipairs(subUIs) do
 		pcall(function()
