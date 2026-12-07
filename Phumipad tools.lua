@@ -1,5 +1,5 @@
 -- =========================================================================
---   PHUMIPAD TOOLBOX [v3.19 PRO EDITION] - UNIVERSAL NEO-GLASS
+--   PHUMIPAD TOOLBOX [v3.20.1 PRO EDITION] - UNIVERSAL NEO-GLASS
 --   Automation Tab, Custom Script Menus, Theme Tint, Glyph Fixes
 -- =========================================================================
 
@@ -345,6 +345,9 @@ local state = {
 	secHeadOn = true,
 	secHeadColor = "accent",
 	secHeadAlpha = 35,
+	-- v3.20
+	uiTabPos = "rail",
+	uiRowStyle = "group",
 	-- v3.1: Universal / Automation
 	autoInteract = false,
 	autoInteractRange = 20,
@@ -461,7 +464,7 @@ local SAVE_KEYS = {
 	"ssActive", "ssMaxPlayers", "ssMaxPing", "ssObject", "ssNoStaff", "ssMaxTries", "ssTries", "ssVisited", "shopRules",
 	"plans", "planSel", "planActive", "planIdx", "planRound", "planWinOn", "planWinStart", "planWinEnd", "planWinExit",
 	"invPriority", "invAutoEquip", "invWarnAt", "mapLayers", "navBeam", "navAutoStop", "sniperNav",
-	"secHeadOn", "secHeadColor", "secHeadAlpha"
+	"secHeadOn", "secHeadColor", "secHeadAlpha", "uiTabPos", "uiRowStyle"
 }
 
 local loadedWaypoints = nil -- {{name=..., cf={12 numbers} or nil}, ...}
@@ -3402,7 +3405,7 @@ do
 	subTitle.Size = UDim2.new(1, -160, 0, 12)
 	subTitle.Position = UDim2.new(0, 52, 0, 29)
 	subTitle.BackgroundTransparency = 1
-	subTitle.Text = "v3.19 Universal • " .. tostring(state.menuKey)
+	subTitle.Text = "v3.20.1 Universal • " .. tostring(state.menuKey)
 	subTitle.Font = Enum.Font.GothamMedium
 	subTitle.TextSize = 10
 	subTitle.TextXAlignment = Enum.TextXAlignment.Left
@@ -3750,11 +3753,11 @@ local function adjustPanelHeight(animate)
 		if UI.searching and UI.searchLayout then
 			pageHeight = UI.searchLayout.AbsoluteContentSize.Y
 		end
-		local totalHeight = CONTENT_TOP + scrollPadding.PaddingTop.Offset + statusCard.Size.Y.Offset + 8 + (UI.searchBarH or 0)
+		local totalHeight = (UI.contentTop or CONTENT_TOP) + scrollPadding.PaddingTop.Offset + statusCard.Size.Y.Offset + 8 + (UI.searchBarH or 0)
 			+ pageHeight + scrollPadding.PaddingBottom.Offset + 4
 		local cam = Workspace.CurrentCamera
 		local maxAllowedHeight = (cam and (cam.ViewportSize.Y * 0.85) or 600) / math.max(mainUIScale.Scale, 0.1)
-		local finalHeight = math.clamp(totalHeight, 200, maxAllowedHeight)
+		local finalHeight = math.clamp(totalHeight, math.min(UI.minPanelH or 200, maxAllowedHeight), maxAllowedHeight)
 		state.savedExpandedHeight = finalHeight
 		if animate then
 			TweenService:Create(f, TweenInfo.new(0.26, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
@@ -3777,14 +3780,14 @@ local function paintTabs(instant)
 				BackgroundTransparency = 0,
 				TextColor3 = Color3.fromRGB(255, 255, 255)
 			}):Play()
-			TweenService:Create(data.underline, ti, {Size = UDim2.new(1, -14, 0, 2), BackgroundColor3 = accent}):Play()
+			TweenService:Create(data.underline, ti, {Size = UI.tabUnderOn or UDim2.new(1, -14, 0, 2), BackgroundColor3 = accent}):Play()
 			TweenService:Create(data.tstroke, ti, {Transparency = 0.2, Color = accent}):Play()
 		else
 			TweenService:Create(data.button, ti, {
 				BackgroundTransparency = 1,
 				TextColor3 = UI.color("sub")
 			}):Play()
-			TweenService:Create(data.underline, ti, {Size = UDim2.new(0, 0, 0, 2)}):Play()
+			TweenService:Create(data.underline, ti, {Size = UI.tabUnderOff or UDim2.new(0, 0, 0, 2)}):Play()
 			TweenService:Create(data.tstroke, ti, {Transparency = 1}):Play()
 		end
 	end
@@ -3814,6 +3817,13 @@ local function switchTab(id)
 	if data then
 		task.defer(function()
 			local btn = data.button
+			if UI.tabRailMode then -- v3.20: แถบแท็บแนวตั้ง
+				local relY = btn.AbsolutePosition.Y - tabBar.AbsolutePosition.Y + tabBar.CanvasPosition.Y
+				local s = math.max(UI.mainScale and UI.mainScale.Scale or 1, 0.1)
+				local ty = math.max(0, (relY - tabBar.AbsoluteSize.Y / 2 + btn.AbsoluteSize.Y / 2) / s)
+				TweenService:Create(tabBar, TweenInfo.new(0.25, Enum.EasingStyle.Quart), {CanvasPosition = Vector2.new(0, ty)}):Play()
+				return
+			end
 			local rel = btn.AbsolutePosition.X - tabBar.AbsolutePosition.X + tabBar.CanvasPosition.X
 			local target = math.max(0, rel - tabBar.AbsoluteSize.X / 2 + btn.AbsoluteSize.X / 2)
 			TweenService:Create(tabBar, TweenInfo.new(0.25, Enum.EasingStyle.Quart), {CanvasPosition = Vector2.new(target, 0)}):Play()
@@ -4347,11 +4357,13 @@ end
 function UI.paintSecHead(sec)
 	if not sec or not sec.tint or not sec.tint.Parent then return end
 	local on = state.secHeadOn ~= false
-	sec.tint.Visible = on
-	sec.strip.Visible = on
+	local style = state.uiRowStyle or "list" -- v3.20
+	sec.tint.Visible = on and style ~= "group"
+	sec.strip.Visible = on and style == "list"
 	if not on then return end
 	local c = UI.secHeadColor(sec)
 	local a = math.clamp(tonumber(state.secHeadAlpha) or 35, 5, 100) / 100
+	if style == "tile" then a = math.min(1, a * 1.7) end
 	sec.tint.BackgroundColor3 = c
 	sec.tint.BackgroundTransparency = 1 - a * 0.7
 	sec.strip.BackgroundColor3 = c
@@ -4566,7 +4578,7 @@ function UI.section(parent, key, icon, title, countFn, defaultOpen)
 		UI.refreshSections()
 	end)
 
-	local secEntry = {page = parent, key = key, title = title, cnt = cnt, countFn = countFn, setOpen = setOpen, head = head, tint = tint, strip = strip}
+	local secEntry = {page = parent, key = key, title = title, cnt = cnt, countFn = countFn, setOpen = setOpen, head = head, tint = tint, strip = strip, titleLbl = tl}
 	pcall(UI.paintSecHead, secEntry)
 	table.insert(UI.sections, secEntry)
 	UI.sectionByKey = UI.sectionByKey or {}
@@ -14451,6 +14463,17 @@ for k, v in pairs({
 	["โต้ตอบ / ลบของ"] = "Interact / delete"
 }) do UI.I18N[k] = v end
 
+-- ---------- v3.20: คำแปล ----------
+for k, v in pairs({
+	["รูปแบบการแสดงผลเมนู"] = "Menu layout",
+	["แบบสำเร็จรูป"] = "Presets",
+	["ตำแหน่งแท็บ"] = "Tab position",
+	["รูปแบบเมนูในหมวด"] = "Menu style",
+	["แถบข้าง"] = "Side rail", ["ไอคอนข้าง"] = "Icon rail", ["แถบบน"] = "Top bar", ["ตาราง"] = "Grid",
+	["กลุ่ม"] = "Grouped", ["การ์ดตาราง"] = "Tiles", ["รายการ"] = "List",
+	["Rail + การ์ด"] = "Rail + Tiles", ["ไอคอนล้วน"] = "Icons only", ["แบบเดิม"] = "Classic"
+}) do UI.I18N[k] = v end
+
 -- [TAB 1] MOVEMENT 🏃 (Default)  (v3.3: แบ่งหมวดพับ/กางได้)
 do -- MOVE TAB (แยก scope ลดจำนวน local ไม่ให้เกินลิมิต 200 ของ Luau)
 local movePage = registerTab("move", "Move", "🏃", true)
@@ -19187,7 +19210,7 @@ keyBtn = addActionButton(setSecs.ui, "⌨ ปุ่มเปิด/ปิดเ�
 			state.menuKey = input.KeyCode.Name
 		end
 		keyBtn.Text = "⌨ ปุ่มเปิด/ปิดเมนู: " .. tostring(state.menuKey)
-		subTitle.Text = "v3.19 Universal • " .. tostring(state.menuKey)
+		subTitle.Text = "v3.20.1 Universal • " .. tostring(state.menuKey)
 		task.defer(function() state._capturingKey = false end)
 	end)
 end)
@@ -19356,16 +19379,24 @@ local function addPatchLogCard(versionStr, dateStr, badgeType, badgeColor, bulle
 	end
 end
 
-addPatchLogCard("v3.19 PRO", "Latest Update", "UPDATE", Color3.fromRGB(255, 140, 40), {
+addPatchLogCard("v3.20 PRO", "Latest Update", "NEW", Color3.fromRGB(150, 90, 255), {
+	"[NEW] เลือกรูปแบบการแสดงผลเมนูได้ใน Set: แบบสำเร็จรูป Side Rail • Tile Grid • Rail + การ์ด • ไอคอนล้วน • แบบเดิม",
+	"[NEW] ตำแหน่งแท็บ 4 แบบ: แถบข้าง / ไอคอนข้าง / แถบบน / ตาราง",
+	"[NEW] รูปแบบเมนู 3 แบบ: กลุ่ม (รวมเป็นกล่องเดียว หัวหมวดตัวหนังสือสี) / การ์ดตาราง (2 ช่องต่อแถว) / รายการ (เดิม)",
+	"[DEFAULT] ค่าเริ่มต้นเป็น Side Rail ตามแบบ B • สลับกลับแบบเดิมได้ทันทีใน Set → รูปแบบการแสดงผลเมนู",
+	"[FIX v3.20.1] แบบกลุ่ม: แถวปุ่มชิป (เช่น เลือกธีม/รูปแบบ) ถูกดันตกขอบขวา • แบบตาราง: ปุ่มแท็บไม่เรียงเป็นตาราง เหลือแค่ MOVE • ดึงหน้าต่างกลับเข้าจอหลังเปลี่ยนรูปแบบ"
+})
+logTarget = logOldSec
+
+addPatchLogCard("v3.19 PRO", "Previous Update", "UPDATE", Color3.fromRGB(255, 140, 40), {
 	"[UPDATE] จัดหมวดหมู่ใหม่: Move • Point • Visual • Auto • Farm (ใหม่) • Safe (ใหม่) • Earn • Server • Tools • Set • Log (ยุบแท็บ Util กระจายไปตามหน้าที่)",
 	"[UPDATE] Farm = ระบบฟาร์มทั้งหมด (Auto Farm, ฟาร์มอัจฉริยะ, Route, Macro, Shop, แผนงาน, กฎ, ชุดเมนู, โปรไฟล์) • Safe = ความปลอดภัยทั้งหมด (แอดมิน, Anti-AFK, Low HP, ตั้งเวลาออก, Streamer)",
 	"[UPDATE] Point รวม แผนที่ เข็มทิศ Pathfinding Click TP จุดสำคัญ • Server มีหมวด 'ผู้เล่นในเซิร์ฟ' • Set รวม Quick Bar + ประสิทธิภาพ + ประหยัดแบต",
 	"[NEW] หัวหน้าต่างบอกจำนวนเมนูทั้งหมด + จำนวนในแท็บที่เปิดอยู่",
 	"[NEW] สีหัวหมวด (พื้นสี + แถบซ้าย) แยกหมวดออกจากเมนูชัดเจน ปรับสี/ความเข้มได้ใน Set"
 })
-logTarget = logOldSec
 
-addPatchLogCard("v3.18 PRO", "Previous Update", "NEW", Color3.fromRGB(60, 140, 255), {
+addPatchLogCard("v3.18 PRO", "Older Update", "NEW", Color3.fromRGB(60, 140, 255), {
 	"[NEW] 🗺 แผนที่เต็มจอ: โครงแมพ + จุดวาร์ป + ผู้เล่น + จุดร้อน + จุดสำคัญ + ของที่ Sniper เจอ ลาก/ซูมได้ แตะเพื่อวาร์ป เดินไป หรือนำทาง",
 	"[NEW] 🧭 เข็มทิศนำทาง: ลูกศรชี้เป้าหมายตามมุมกล้อง บอกระยะ/ความสูง + เสาแสงที่เป้าหมาย • Loot Sniper ชี้เข็มทิศไปของที่เจอได้",
 	"[CLEAN] รวมฟังก์ชันที่ซ้ำกันในฟีเจอร์ v3.13-v3.17 เป็นตัวช่วยกลางชุดเดียว (UI.H) + รายการ ลูปฟาร์ม/กฎร้านค้า/แผนงาน ใช้แถวแบบเดียวกัน • Server Sniper ใช้ตัวดึงรายชื่อเซิร์ฟตัวเดียวกับ Server Hop"
@@ -19569,7 +19600,7 @@ switchTab("move")
 task.spawn(function()
 	task.wait(0.08)
 	adjustPanelHeight(false)
-	sendNotification("Phumipad Pro v3.19", "จัดหมวดหมู่ใหม่ 11 แท็บ + นับเมนู + สีหัวหมวด", Color3.fromRGB(0, 225, 255))
+	sendNotification("Phumipad Pro v3.20.1", "เลือกรูปแบบเมนูได้: Side Rail • Tile Grid • ไอคอนล้วน • แบบเดิม", Color3.fromRGB(0, 225, 255))
 	if configLoaded then
 		sendNotification("Config Loaded", "โหลดค่าที่บันทึกไว้ของเกมนี้แล้ว", Color3.fromRGB(0, 210, 130))
 	end
@@ -19746,7 +19777,7 @@ do
 		if not subTitle then return end
 		local total, inTab = UI.menuCount(activeTabId)
 		local en = state.lang == "EN"
-		subTitle.Text = string.format(en and "v3.19 • %d menus (tab %d) • %s" or "v3.19 • %d เมนู (แท็บนี้ %d) • %s", total, inTab, tostring(state.menuKey))
+		subTitle.Text = string.format(en and "v3.20.1 • %d menus (tab %d) • %s" or "v3.20.1 • %d เมนู (แท็บนี้ %d) • %s", total, inTab, tostring(state.menuKey))
 	end
 	task.spawn(function()
 		local last = nil
@@ -19761,6 +19792,390 @@ do
 			task.wait(1)
 		end
 	end)
+end
+
+-- =========================================================================
+-- ============ v3.20: รูปแบบการแสดงผลเมนู (เลือกได้ใน Set) =================
+--  ตำแหน่งแท็บ: แถบบน / แถบข้าง / ไอคอนข้าง / ตาราง
+--  รูปแบบเมนู: รายการ (เดิม) / กลุ่ม (แบบ B) / การ์ดตาราง (แบบ C)
+--  ทุกอย่างเปลี่ยนตอนรัน เก็บค่าเดิมไว้ สลับกลับได้ทันที
+-- =========================================================================
+do
+	local ORIG = setmetatable({}, {__mode = "k"})
+	local touched = setmetatable({}, {__mode = "k"})
+	local syncConns = {}
+	local function save(inst, props)
+		local o = ORIG[inst]
+		if not o then o = {}; ORIG[inst] = o end
+		for _, p in ipairs(props) do
+			if o[p] == nil then
+				local ok, v = pcall(function() return inst[p] end)
+				if ok then o[p] = (v == nil) and false or v end
+			end
+		end
+		touched[inst] = true
+	end
+	local function set(inst, props)
+		local names = {}
+		for k in pairs(props) do table.insert(names, k) end
+		save(inst, names)
+		for k, v in pairs(props) do pcall(function() inst[k] = v end) end
+	end
+
+	-- คืนทุกอย่างเป็นแบบเดิม
+	local function revertAll()
+		for _, c in ipairs(syncConns) do pcall(function() c:Disconnect() end) end
+		syncConns = {}
+		for inst, o in pairs(ORIG) do
+			for p, v in pairs(o) do pcall(function() inst[p] = v end) end
+		end
+		ORIG = setmetatable({}, {__mode = "k"})
+		for _, d in ipairs(f:GetDescendants()) do
+			if d.Name == "PPDivider" or d.Name == "PPGroupCorner" or d.Name == "PPGroupStroke" or d.Name == "PPTileLabel"
+				or d.Name == "PPHeadLine" or d.Name == "PPGridLayout" then
+				d:Destroy()
+			end
+		end
+		-- สีจากธีมของสิ่งที่เคยแก้ -> ให้ธีมทาสีใหม่
+		local any = next(touched) ~= nil
+		if any then
+			for _, e in ipairs(UI.reg) do
+				if e[1] and touched[e[1]] then pcall(UI.applyOne, e) end
+			end
+		end
+		touched = setmetatable({}, {__mode = "k"})
+	end
+
+	-- ---------- ตำแหน่งแท็บ ----------
+	local TOP_W = f.Size.X.Offset
+	local function applyTabPos(mode)
+		local list = tabBar:FindFirstChildOfClass("UIListLayout")
+		local pad = tabBar:FindFirstChildOfClass("UIPadding")
+		UI.contentTop, UI.minPanelH, UI.tabRailMode = nil, nil, nil
+		UI.tabUnderOn, UI.tabUnderOff = nil, nil
+		if mode == "top" then return end
+		local cam = Workspace.CurrentCamera
+		local maxW = cam and (cam.ViewportSize.X * 0.94 / math.max(UI.mainScale.Scale, 0.1)) or 420
+		if mode == "rail" or mode == "icon" then
+			local railW = (mode == "rail") and 74 or 52
+			set(f, {Size = UDim2.new(0, math.floor(math.min(TOP_W + railW - 6, maxW)), 0, f.Size.Y.Offset)})
+			set(tabBar, {Position = UDim2.new(0, 8, 0, 60), Size = UDim2.new(0, railW, 1, -68),
+				ScrollingDirection = Enum.ScrollingDirection.Y, AutomaticCanvasSize = Enum.AutomaticSize.Y})
+			if list then set(list, {FillDirection = Enum.FillDirection.Vertical, HorizontalAlignment = Enum.HorizontalAlignment.Center,
+				VerticalAlignment = Enum.VerticalAlignment.Top, Padding = UDim.new(0, 4)}) end
+			if pad then set(pad, {PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4), PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5)}) end
+			set(scroll, {Position = UDim2.new(0, railW + 10, 0, 60), Size = UDim2.new(1, -(railW + 10), 1, -60)})
+			for id, data in pairs(tabItems) do
+				local b = data.button
+				local text = b:GetAttribute("PPTabText") or b.Text
+				b:SetAttribute("PPTabText", text)
+				local emoji, name = string.match(text, "^(%S+)%s+(.+)$")
+				local tp = b:FindFirstChildOfClass("UIPadding")
+				if tp then set(tp, {PaddingLeft = UDim.new(0, 2), PaddingRight = UDim.new(0, 2)}) end
+				if mode == "rail" then
+					set(b, {AutomaticSize = Enum.AutomaticSize.None, Size = UDim2.new(1, 0, 0, 52), TextWrapped = true, TextSize = 10.5,
+						Text = emoji and (emoji .. "\n" .. name) or text})
+				else
+					set(b, {AutomaticSize = Enum.AutomaticSize.None, Size = UDim2.new(1, 0, 0, 42), TextSize = 18, Text = emoji or text})
+				end
+				set(data.underline, {AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 0, 0.5, 0)})
+			end
+			UI.contentTop = 60
+			UI.minPanelH = 470
+			UI.tabRailMode = true
+			UI.tabUnderOn = UDim2.new(0, 3, 0.6, 0)
+			UI.tabUnderOff = UDim2.new(0, 3, 0, 0)
+		elseif mode == "grid" then
+			local n = 0
+			for _, data in pairs(tabItems) do if data.button.Visible then n = n + 1 end end
+			local cols = 4
+			local rows = math.ceil(n / cols)
+			local h = rows * 36 + (rows - 1) * 4 + 8
+			if list then
+				save(list, {"Parent"})
+				list.Parent = nil -- เอา layout แนวนอนออกก่อน ไม่งั้นชนกับตาราง
+			end
+			local g = Instance.new("UIGridLayout")
+			g.Name = "PPGridLayout"
+			g.CellSize = UDim2.new(1 / cols, -4, 0, 36)
+			g.CellPadding = UDim2.new(0, 4, 0, 4)
+			g.SortOrder = Enum.SortOrder.LayoutOrder
+			g.HorizontalAlignment = Enum.HorizontalAlignment.Center
+			g.Parent = tabBar
+			if pad then set(pad, {PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4)}) end
+			set(tabBar, {Size = UDim2.new(1, -20, 0, h), ScrollingDirection = Enum.ScrollingDirection.Y, AutomaticCanvasSize = Enum.AutomaticSize.None})
+			set(scroll, {Position = UDim2.new(0, 0, 0, 60 + h + 6), Size = UDim2.new(1, 0, 1, -(60 + h + 6))})
+			for _, data in pairs(tabItems) do
+				local tp = data.button:FindFirstChildOfClass("UIPadding")
+				if tp then set(tp, {PaddingLeft = UDim.new(0, 2), PaddingRight = UDim.new(0, 2)}) end
+				set(data.button, {AutomaticSize = Enum.AutomaticSize.None, TextSize = 11, TextTruncate = Enum.TextTruncate.AtEnd})
+			end
+			UI.contentTop = 60 + h + 6
+		end
+	end
+
+	-- ---------- หาส่วนประกอบของแถว ----------
+	local function rowKinds()
+		local map = {}
+		for _, e in ipairs(UI.rows) do
+			if e.row then map[e.row] = e.kind end
+		end
+		return map
+	end
+	local function mainLabel(row)
+		local best = nil
+		for _, ch in ipairs(row:GetChildren()) do
+			if ch:IsA("TextLabel") and ch.Text ~= ">" and ch.Name ~= "PPTileLabel" then
+				if not best or ch.Size.X.Scale > best.Size.X.Scale or ch.AbsoluteSize.X > best.AbsoluteSize.X then best = ch end
+			end
+		end
+		return best
+	end
+	local function secParts(sec)
+		local holder = sec.head and sec.head.Parent
+		local body = holder and holder:FindFirstChild("Body")
+		local inner = body and body:FindFirstChild("Inner")
+		local guide = nil
+		if body then
+			for _, ch in ipairs(body:GetChildren()) do
+				if ch:IsA("Frame") and ch ~= inner then guide = ch end
+			end
+		end
+		return holder, body, inner, guide
+	end
+
+	-- การ์ดตาราง: แปลงแถวสวิตช์/ปุ่มเครื่องมือเป็นช่องครึ่งกว้าง
+	local function makeTile(row, kind)
+		local lbl = mainLabel(row)
+		if not lbl then return end
+		set(row, {Size = UDim2.new(0.5, -3, 0, 78)})
+		set(lbl, {Visible = false})
+		local info = row:FindFirstChild("InfoButton")
+		if info then set(info, {Visible = false}) end
+		local tl = Instance.new("TextLabel")
+		tl.Name = "PPTileLabel"
+		tl.BackgroundTransparency = 1
+		tl.Text = lbl.Text
+		tl.Font = lbl.Font
+		tl.TextSize = 12.5
+		tl.TextWrapped = true
+		tl.TextXAlignment = Enum.TextXAlignment.Left
+		tl.TextYAlignment = Enum.TextYAlignment.Top
+		tl.TextColor3 = lbl.TextColor3
+		tl.ZIndex = lbl.ZIndex
+		tl:SetAttribute("PPNoTheme", true)
+		table.insert(syncConns, lbl:GetPropertyChangedSignal("Text"):Connect(function() tl.Text = lbl.Text end))
+		if kind == "tool" then
+			tl.Position = UDim2.new(0, 46, 0, 8)
+			tl.Size = UDim2.new(1, -52, 0, 44)
+			for _, ch in ipairs(row:GetChildren()) do
+				if ch:IsA("Frame") and ch.Size.X.Offset == 32 then set(ch, {Position = UDim2.new(0, 8, 0, 8)}) end
+				if ch:IsA("TextLabel") and ch.Text == ">" then set(ch, {Position = UDim2.new(1, -26, 1, -28), Size = UDim2.new(0, 20, 0, 24)}) end
+			end
+		else
+			tl.Position = UDim2.new(0, 10, 0, 8)
+			tl.Size = UDim2.new(1, -18, 0, 40)
+			for _, ch in ipairs(row:GetChildren()) do
+				if ch:IsA("TextButton") and ch.Size.X.Offset == 46 then set(ch, {Position = UDim2.new(1, -54, 1, -32)}) end
+			end
+		end
+		tl.Parent = row
+	end
+
+	local function styleSection(sec, style, kinds)
+		local holder, body, inner, guide = secParts(sec)
+		if not inner then return end
+		local il = inner:FindFirstChildOfClass("UIListLayout")
+		local ip = inner:FindFirstChildOfClass("UIPadding")
+		local c = UI.secHeadColor and UI.secHeadColor(sec) or UI.accent()
+		-- หัวหมวด
+		if style == "group" then
+			set(sec.head, {BackgroundTransparency = 1})
+			local hs = sec.head:FindFirstChildOfClass("UIStroke")
+			if hs then set(hs, {Enabled = false}) end
+			if sec.titleLbl then set(sec.titleLbl, {TextColor3 = c}) end
+			local line = Instance.new("Frame")
+			line.Name = "PPHeadLine"
+			line.BorderSizePixel = 0
+			line.Size = UDim2.new(1, -52, 0, 1)
+			line.Position = UDim2.new(0, 44, 1, -5)
+			line.BackgroundColor3 = c
+			line.BackgroundTransparency = 0.45
+			line:SetAttribute("PPNoTheme", true)
+			line.Parent = sec.head
+		elseif style == "tile" and sec.titleLbl then
+			set(sec.titleLbl, {TextColor3 = Color3.fromRGB(255, 255, 255)})
+		end
+		-- เนื้อหาในหมวด
+		if style == "group" then
+			if guide then set(guide, {Visible = false}) end
+			if il then set(il, {Padding = UDim.new(0, 0)}) end
+			if ip then set(ip, {PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), PaddingTop = UDim.new(0, 3), PaddingBottom = UDim.new(0, 3)}) end
+			set(inner, {BackgroundColor3 = UI.color("surface"), BackgroundTransparency = 0.12})
+			local gc = Instance.new("UICorner")
+			gc.Name = "PPGroupCorner"
+			gc.CornerRadius = UDim.new(0, 14)
+			gc.Parent = inner
+			local gs = Instance.new("UIStroke")
+			gs.Name = "PPGroupStroke"
+			gs.Color = UI.color("stroke")
+			gs.Transparency = 0.3
+			gs.Parent = inner
+			for _, row in ipairs(inner:GetChildren()) do
+				-- แถวที่มี layout ข้างใน (เช่น แถวชิปเลือกค่า) ห้ามใส่เส้นคั่น ไม่งั้นเส้นไปแย่งที่ชิปจนตกขอบ
+				local hasLayout = row:FindFirstChildWhichIsA("UIGridStyleLayout") ~= nil
+				if row:IsA("Frame") and row:GetAttribute("PPBaseH") and not hasLayout then
+					set(row, {BackgroundTransparency = 1})
+					local st = row:FindFirstChildOfClass("UIStroke")
+					if st then set(st, {Enabled = false}) end
+					local d = Instance.new("Frame")
+					d.Name = "PPDivider"
+					d.BorderSizePixel = 0
+					d.Size = UDim2.new(1, -20, 0, 1)
+					d.Position = UDim2.new(0, 10, 1, -1)
+					d.BackgroundColor3 = UI.color("stroke")
+					d.BackgroundTransparency = 0.35
+					d:SetAttribute("PPNoTheme", true)
+					d.Parent = row
+				end
+			end
+		elseif style == "tile" then
+			if not il or not pcall(function() local _ = il.Wraps end) then return end -- Roblox รุ่นเก่าไม่มี Wraps
+			set(il, {FillDirection = Enum.FillDirection.Horizontal, Wraps = true, Padding = UDim.new(0, 6)})
+			for _, row in ipairs(inner:GetChildren()) do
+				local k = kinds[row]
+				if row:IsA("Frame") and (k == "toggle" or k == "tool") then makeTile(row, k) end
+			end
+		end
+	end
+
+	-- แถวใหม่ที่เพิ่มเข้ามาทีหลัง (เช่น เมนูโปรด) ให้แต่งตามรูปแบบด้วย
+	local hooked = setmetatable({}, {__mode = "k"})
+	local pending = false
+	local function queueRestyle()
+		if pending then return end
+		pending = true
+		task.delay(0.3, function()
+			pending = false
+			if (state.uiRowStyle or "list") ~= "list" then pcall(UI.applyMenuLayout, true) end
+		end)
+	end
+
+	local busy = false
+	function UI.applyMenuLayout(rowsOnly)
+		if busy then return end
+		busy = true
+		local ok, err = pcall(function()
+			revertAll()
+			local tabPos = state.uiTabPos or "top"
+			local style = state.uiRowStyle or "list"
+			applyTabPos(tabPos)
+			local kinds = rowKinds()
+			for _, sec in ipairs(UI.sections or {}) do
+				if sec.head and sec.head.Parent then
+					pcall(UI.paintSecHead, sec)
+					if style ~= "list" then styleSection(sec, style, kinds) end
+					local _, _, inner = secParts(sec)
+					if inner and not hooked[inner] then
+						hooked[inner] = true
+						inner.ChildAdded:Connect(function(ch)
+							if not busy and ch:IsA("Frame") and ch:GetAttribute("PPBaseH") then queueRestyle() end
+						end)
+					end
+				end
+			end
+			if state.compactMode then
+				for _, sec in ipairs(UI.sections or {}) do
+					local _, _, inner = secParts(sec)
+					if inner and style == "group" then
+						local il = inner:FindFirstChildOfClass("UIListLayout")
+						if il then il.Padding = UDim.new(0, 0) end
+					end
+				end
+			end
+		end)
+		busy = false
+		if not ok then
+			warn("[Phumipad Layout]: " .. tostring(err))
+			state.uiTabPos, state.uiRowStyle = "top", "list"
+			pcall(revertAll)
+		end
+		pcall(paintTabs, true)
+		adjustPanelHeight(true)
+		task.delay(0.35, function() pcall(clampGuiToScreen, f, 6) end) -- กันหน้าต่างหลุดขอบจอหลังเปลี่ยนขนาด
+		if activeTabId and tabItems[activeTabId] then
+			task.defer(function() pcall(switchTab, activeTabId) end)
+		end
+	end
+
+	-- โหมดกะทัดรัดเปลี่ยนความสูงแถว -> แต่งรูปแบบใหม่ตามหลัง
+	local origCompact = UI.applyCompact
+	UI.applyCompact = function(...)
+		origCompact(...)
+		if (state.uiRowStyle or "list") ~= "list" then pcall(UI.applyMenuLayout, true) end
+	end
+	table.insert(UI.onApply, function()
+		if not busy and ((state.uiRowStyle or "list") ~= "list" or (state.uiTabPos or "top") ~= "top") then
+			task.defer(function() pcall(UI.applyMenuLayout, true) end)
+		end
+	end)
+
+	-- ---------- หมวดตั้งค่า ----------
+	UI.LAYOUT_PRESETS = {
+		{"Side Rail", "rail", "group"},
+		{"Tile Grid", "grid", "tile"},
+		{"Rail + การ์ด", "rail", "tile"},
+		{"ไอคอนล้วน", "icon", "group"},
+		{"แบบเดิม", "top", "list"}
+	}
+	local POS_NAMES = {{"แถบข้าง", "rail"}, {"ไอคอนข้าง", "icon"}, {"แถบบน", "top"}, {"ตาราง", "grid"}}
+	local STYLE_NAMES = {{"กลุ่ม", "group"}, {"การ์ดตาราง", "tile"}, {"รายการ", "list"}}
+	local function nameOf(list, v)
+		for _, p in ipairs(list) do if p[2] == v then return p[1] end end
+		return v
+	end
+	local lySec = UI.section(tabItems.settings.page, "set_layout", "🧩", "รูปแบบการแสดงผลเมนู", function()
+		return nameOf(POS_NAMES, state.uiTabPos or "top") .. " • " .. nameOf(STYLE_NAMES, state.uiRowStyle or "list")
+	end, true)
+	local cur = addSectionLabel(lySec, "")
+	local function refreshLbl()
+		cur.Text = "ตอนนี้: แท็บ" .. nameOf(POS_NAMES, state.uiTabPos or "top") .. " • เมนูแบบ" .. nameOf(STYLE_NAMES, state.uiRowStyle or "list")
+	end
+	refreshLbl()
+	addSectionLabel(lySec, "แบบสำเร็จรูป")
+	local pn = {}
+	for _, p in ipairs(UI.LAYOUT_PRESETS) do table.insert(pn, p[1]) end
+	UI.H.chipsIn(lySec, pn, function(v)
+		for _, p in ipairs(UI.LAYOUT_PRESETS) do
+			if p[1] == v then state.uiTabPos, state.uiRowStyle = p[2], p[3] end
+		end
+		refreshLbl()
+		UI.applyMenuLayout()
+	end)
+	addSectionLabel(lySec, "ตำแหน่งแท็บ")
+	local posL = {}
+	for _, p in ipairs(POS_NAMES) do table.insert(posL, p[1]) end
+	addPresetChips(lySec, posL, function(v)
+		for _, p in ipairs(POS_NAMES) do if p[1] == v then state.uiTabPos = p[2] end end
+		refreshLbl()
+		UI.applyMenuLayout()
+	end)
+	addSectionLabel(lySec, "รูปแบบเมนูในหมวด")
+	local stL = {}
+	for _, p in ipairs(STYLE_NAMES) do table.insert(stL, p[1]) end
+	addPresetChips(lySec, stL, function(v)
+		for _, p in ipairs(STYLE_NAMES) do if p[1] == v then state.uiRowStyle = p[2] end end
+		refreshLbl()
+		UI.applyMenuLayout()
+	end)
+	UI.hintLabel(lySec, "แถบข้าง = แท็บเรียงด้านซ้ายเห็นครบทุกแท็บ • ไอคอนข้าง = แถบข้างแบบแคบ เหลือแต่ไอคอน • ตาราง = ปุ่มแท็บเรียงเป็นตาราง • กลุ่ม = เมนูในหมวดรวมเป็นกล่องเดียว หัวหมวดเป็นตัวหนังสือสี • การ์ดตาราง = สวิตช์และปุ่มเรียง 2 ช่องต่อแถว")
+	-- ให้หมวดนี้อยู่บนสุดของแท็บ Set
+	pcall(function()
+		local h = tabItems.settings.page:FindFirstChild("Section_set_layout")
+		if h then h.LayoutOrder = -100001 end
+	end)
+
+	UI.applyMenuLayout()
 end
 
 -- v2.7: เปิดระบบที่ถูกบันทึกไว้ว่า "เปิด" ใน Config ให้ทำงานจริง
