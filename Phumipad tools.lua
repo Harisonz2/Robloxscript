@@ -1,5 +1,5 @@
 -- =========================================================================
---   PHUMIPAD TOOLBOX [v3.18 PRO EDITION] - UNIVERSAL NEO-GLASS
+--   PHUMIPAD TOOLBOX [v3.19 PRO EDITION] - UNIVERSAL NEO-GLASS
 --   Automation Tab, Custom Script Menus, Theme Tint, Glyph Fixes
 -- =========================================================================
 
@@ -341,6 +341,10 @@ local state = {
 	navBeam = true,
 	navAutoStop = true,
 	sniperNav = false,
+	-- v3.19
+	secHeadOn = true,
+	secHeadColor = "accent",
+	secHeadAlpha = 35,
 	-- v3.1: Universal / Automation
 	autoInteract = false,
 	autoInteractRange = 20,
@@ -456,7 +460,8 @@ local SAVE_KEYS = {
 	"guiAutoFilter", "guiAutoEvery", "sniperFilter", "sniperAction", "sniperReturn", "sniperDiscord", "sniperLog",
 	"ssActive", "ssMaxPlayers", "ssMaxPing", "ssObject", "ssNoStaff", "ssMaxTries", "ssTries", "ssVisited", "shopRules",
 	"plans", "planSel", "planActive", "planIdx", "planRound", "planWinOn", "planWinStart", "planWinEnd", "planWinExit",
-	"invPriority", "invAutoEquip", "invWarnAt", "mapLayers", "navBeam", "navAutoStop", "sniperNav"
+	"invPriority", "invAutoEquip", "invWarnAt", "mapLayers", "navBeam", "navAutoStop", "sniperNav",
+	"secHeadOn", "secHeadColor", "secHeadAlpha"
 }
 
 local loadedWaypoints = nil -- {{name=..., cf={12 numbers} or nil}, ...}
@@ -3397,7 +3402,7 @@ do
 	subTitle.Size = UDim2.new(1, -160, 0, 12)
 	subTitle.Position = UDim2.new(0, 52, 0, 29)
 	subTitle.BackgroundTransparency = 1
-	subTitle.Text = "v3.18 Universal • " .. tostring(state.menuKey)
+	subTitle.Text = "v3.19 Universal • " .. tostring(state.menuKey)
 	subTitle.Font = Enum.Font.GothamMedium
 	subTitle.TextSize = 10
 	subTitle.TextXAlignment = Enum.TextXAlignment.Left
@@ -4322,6 +4327,39 @@ function UI.sectionControls(page)
 end
 
 -- defaultOpen = สถานะตอนยังไม่เคยบันทึก (ครั้งแรกที่รัน)
+-- v3.19: สีหัวหมวด (พื้นสีจางๆ + แถบซ้าย) แยกหัวหมวดออกจากเมนูเปิด/ปิด
+UI.SEC_HEAD_COLORS = {
+	{"ฟ้า", Color3.fromRGB(0, 200, 255)}, {"น้ำเงิน", Color3.fromRGB(60, 120, 255)}, {"ม่วง", Color3.fromRGB(150, 90, 255)},
+	{"ชมพู", Color3.fromRGB(255, 80, 190)}, {"แดง", Color3.fromRGB(255, 70, 90)}, {"ส้ม", Color3.fromRGB(255, 140, 40)},
+	{"ทอง", Color3.fromRGB(255, 200, 40)}, {"เขียว", Color3.fromRGB(0, 220, 120)}, {"ขาว", Color3.fromRGB(220, 228, 240)}
+}
+function UI.secHeadColor(sec)
+	local k = tostring(state.secHeadColor or "accent")
+	if k == "tab" then
+		local id = sec.page and string.sub(sec.page.Name, 1, -5)
+		return (id and tabColors[id]) or UI.accent()
+	end
+	for _, c in ipairs(UI.SEC_HEAD_COLORS) do
+		if c[1] == k then return c[2] end
+	end
+	return UI.accent()
+end
+function UI.paintSecHead(sec)
+	if not sec or not sec.tint or not sec.tint.Parent then return end
+	local on = state.secHeadOn ~= false
+	sec.tint.Visible = on
+	sec.strip.Visible = on
+	if not on then return end
+	local c = UI.secHeadColor(sec)
+	local a = math.clamp(tonumber(state.secHeadAlpha) or 35, 5, 100) / 100
+	sec.tint.BackgroundColor3 = c
+	sec.tint.BackgroundTransparency = 1 - a * 0.7
+	sec.strip.BackgroundColor3 = c
+end
+function UI.paintAllSecHeads()
+	for _, sec in ipairs(UI.sections or {}) do pcall(UI.paintSecHead, sec) end
+end
+
 function UI.section(parent, key, icon, title, countFn, defaultOpen)
 	if type(state.uiSections) ~= "table" then state.uiSections = {} end
 	local open = state.uiSections[key]
@@ -4341,6 +4379,23 @@ function UI.section(parent, key, icon, title, countFn, defaultOpen)
 	-- หัวหมวด
 	local head, hStroke = UI.card(holder, 42)
 	head.LayoutOrder = 1
+	-- v3.19: พื้นสี + แถบซ้ายของหัวหมวด (สร้างก่อนตัวหนังสือ จะได้อยู่ด้านหลัง)
+	local tint = Instance.new("Frame")
+	tint.Name = "PPSecTint"
+	tint.Size = UDim2.new(1, 0, 1, 0)
+	tint.BorderSizePixel = 0
+	tint.BackgroundTransparency = 1
+	tint:SetAttribute("PPNoTheme", true)
+	tint.Parent = head
+	UI.corner(tint, 12)
+	local strip = Instance.new("Frame")
+	strip.Name = "PPSecStrip"
+	strip.Size = UDim2.new(0, 4, 1, -14)
+	strip.Position = UDim2.new(0, 2, 0, 7)
+	strip.BorderSizePixel = 0
+	strip:SetAttribute("PPNoTheme", true)
+	strip.Parent = head
+	UI.corner(strip, "full")
 
 	local badge = Instance.new("Frame")
 	badge.Size = UDim2.new(0, 28, 0, 28)
@@ -4511,7 +4566,8 @@ function UI.section(parent, key, icon, title, countFn, defaultOpen)
 		UI.refreshSections()
 	end)
 
-	local secEntry = {page = parent, key = key, title = title, cnt = cnt, countFn = countFn, setOpen = setOpen}
+	local secEntry = {page = parent, key = key, title = title, cnt = cnt, countFn = countFn, setOpen = setOpen, head = head, tint = tint, strip = strip}
+	pcall(UI.paintSecHead, secEntry)
 	table.insert(UI.sections, secEntry)
 	UI.sectionByKey = UI.sectionByKey or {}
 	UI.sectionByKey[key] = secEntry
@@ -4786,7 +4842,7 @@ UI.PANIC_SKIP = {
 	"แสดง Quick Bar", "เปิดใช้กฎอัตโนมัติ", "พื้นหลังป้าย ESP",
 	"ใช้ Pathfinding", "แสดงเส้นทางบนพื้น", "เริ่มอัตโนมัติเมื่อเข้าเกม",
 	"Heatmap", "จุดร้อน", "Discord", "HUD", "Sniper:", "Server Sniper",
-	"แผนงาน:", "เข็มทิศ:"
+	"แผนงาน:", "เข็มทิศ:", "แยกสีหัวหมวด"
 }
 function UI.panicSkipped(e)
 	local tabId = UI.rowPath(e.row)
@@ -14380,6 +14436,21 @@ for k, v in pairs({
 	["Sniper: ชี้เข็มทิศไปของที่เจอ"] = "Sniper: point compass to find"
 }) do UI.I18N[k] = v end
 
+-- ---------- v3.19: คำอธิบาย + คำแปล ----------
+UI.INFO["แยกสีหัวหมวด"] = {use = "เปิดไว้ หัวหมวด (แถวที่กดพับ/กาง) จะมีพื้นสีจางๆ และแถบสีด้านซ้าย มองปุ๊บรู้ว่าอันไหนหมวด อันไหนเมนูเปิด/ปิด",
+	how = "เลือกสีได้: ตามสีหลักของธีม / สีต่างกันตามแท็บ / สีที่เลือกเอง 9 สี • ปรับความเข้มได้ 5-100%"}
+for k, v in pairs({
+	["สีหัวหมวด (แยกหมวดให้ชัด)"] = "Section header color",
+	["แยกสีหัวหมวด"] = "Color section headers",
+	["ตามสีหลัก"] = "Accent",
+	["ตามแท็บ"] = "Per tab",
+	["ความเข้มสีหัวหมวด (%)"] = "Header color strength (%)",
+	["ผู้เล่นในเซิร์ฟ (ดู / ติดตาม / แจ้งเตือน)"] = "Players in server",
+	["Anti-AFK / กันหลุด"] = "Anti-AFK / stay connected",
+	["แผนที่ / เรดาร์ / นำทาง"] = "Map / radar / navigation",
+	["โต้ตอบ / ลบของ"] = "Interact / delete"
+}) do UI.I18N[k] = v end
+
 -- [TAB 1] MOVEMENT 🏃 (Default)  (v3.3: แบ่งหมวดพับ/กางได้)
 do -- MOVE TAB (แยก scope ลดจำนวน local ไม่ให้เกินลิมิต 200 ของ Luau)
 local movePage = registerTab("move", "Move", "🏃", true)
@@ -19116,7 +19187,7 @@ keyBtn = addActionButton(setSecs.ui, "⌨ ปุ่มเปิด/ปิดเ�
 			state.menuKey = input.KeyCode.Name
 		end
 		keyBtn.Text = "⌨ ปุ่มเปิด/ปิดเมนู: " .. tostring(state.menuKey)
-		subTitle.Text = "v3.18 Universal • " .. tostring(state.menuKey)
+		subTitle.Text = "v3.19 Universal • " .. tostring(state.menuKey)
 		task.defer(function() state._capturingKey = false end)
 	end)
 end)
@@ -19285,14 +19356,22 @@ local function addPatchLogCard(versionStr, dateStr, badgeType, badgeColor, bulle
 	end
 end
 
-addPatchLogCard("v3.18 PRO", "Latest Update", "NEW", Color3.fromRGB(60, 140, 255), {
+addPatchLogCard("v3.19 PRO", "Latest Update", "UPDATE", Color3.fromRGB(255, 140, 40), {
+	"[UPDATE] จัดหมวดหมู่ใหม่: Move • Point • Visual • Auto • Farm (ใหม่) • Safe (ใหม่) • Earn • Server • Tools • Set • Log (ยุบแท็บ Util กระจายไปตามหน้าที่)",
+	"[UPDATE] Farm = ระบบฟาร์มทั้งหมด (Auto Farm, ฟาร์มอัจฉริยะ, Route, Macro, Shop, แผนงาน, กฎ, ชุดเมนู, โปรไฟล์) • Safe = ความปลอดภัยทั้งหมด (แอดมิน, Anti-AFK, Low HP, ตั้งเวลาออก, Streamer)",
+	"[UPDATE] Point รวม แผนที่ เข็มทิศ Pathfinding Click TP จุดสำคัญ • Server มีหมวด 'ผู้เล่นในเซิร์ฟ' • Set รวม Quick Bar + ประสิทธิภาพ + ประหยัดแบต",
+	"[NEW] หัวหน้าต่างบอกจำนวนเมนูทั้งหมด + จำนวนในแท็บที่เปิดอยู่",
+	"[NEW] สีหัวหมวด (พื้นสี + แถบซ้าย) แยกหมวดออกจากเมนูชัดเจน ปรับสี/ความเข้มได้ใน Set"
+})
+logTarget = logOldSec
+
+addPatchLogCard("v3.18 PRO", "Previous Update", "NEW", Color3.fromRGB(60, 140, 255), {
 	"[NEW] 🗺 แผนที่เต็มจอ: โครงแมพ + จุดวาร์ป + ผู้เล่น + จุดร้อน + จุดสำคัญ + ของที่ Sniper เจอ ลาก/ซูมได้ แตะเพื่อวาร์ป เดินไป หรือนำทาง",
 	"[NEW] 🧭 เข็มทิศนำทาง: ลูกศรชี้เป้าหมายตามมุมกล้อง บอกระยะ/ความสูง + เสาแสงที่เป้าหมาย • Loot Sniper ชี้เข็มทิศไปของที่เจอได้",
 	"[CLEAN] รวมฟังก์ชันที่ซ้ำกันในฟีเจอร์ v3.13-v3.17 เป็นตัวช่วยกลางชุดเดียว (UI.H) + รายการ ลูปฟาร์ม/กฎร้านค้า/แผนงาน ใช้แถวแบบเดียวกัน • Server Sniper ใช้ตัวดึงรายชื่อเซิร์ฟตัวเดียวกับ Server Hop"
 })
-logTarget = logOldSec
 
-addPatchLogCard("v3.17 PRO", "Previous Update", "NEW", Color3.fromRGB(0, 200, 140), {
+addPatchLogCard("v3.17 PRO", "Older Update", "NEW", Color3.fromRGB(0, 200, 140), {
 	"[NEW] 📅 แผนงานอัตโนมัติ (แท็บ Auto): ต่อ ฟาร์ม / Route / ร้านค้า / กดปุ่ม / วาร์ป / ชุดเมนู / รายงาน / ย้ายเซิร์ฟ / ออกเกม เป็นแผนเดียว + ช่วงเวลา (ข้ามเที่ยงคืนได้) + ทำต่อหลังย้ายเซิร์ฟ",
 	"[NEW] 🗺 จุดสำคัญในแมพ (แท็บ Tools): สแกนหาร้าน จุดขาย NPC จุดเกิด พอร์ทัล ATM อัปเกรด หีบ แล้ววาร์ป/บันทึกเป็นจุดวาร์ปในคลิกเดียว",
 	"[NEW] 🎒 จัดการกระเป๋า (แท็บ Auto): ดูของทั้งหมด ถือ/เก็บ ลำดับของที่อยากถือ + ถือของดีสุดอัตโนมัติ + เตือนกระเป๋าใกล้เต็ม + นับของที่ได้มาในรอบนี้"
@@ -19490,11 +19569,199 @@ switchTab("move")
 task.spawn(function()
 	task.wait(0.08)
 	adjustPanelHeight(false)
-	sendNotification("Phumipad Pro v3.18", "แผนที่เต็มจอ + เข็มทิศนำทาง + จัดระเบียบโค้ด", Color3.fromRGB(0, 225, 255))
+	sendNotification("Phumipad Pro v3.19", "จัดหมวดหมู่ใหม่ 11 แท็บ + นับเมนู + สีหัวหมวด", Color3.fromRGB(0, 225, 255))
 	if configLoaded then
 		sendNotification("Config Loaded", "โหลดค่าที่บันทึกไว้ของเกมนี้แล้ว", Color3.fromRGB(0, 210, 130))
 	end
 end)
+
+-- =========================================================================
+-- ============ v3.19: จัดหมวดหมู่ใหม่ • นับเมนู • สีหัวหมวด ===================
+--  ย้ายหมวด/เมนูหลังสร้างหน้าต่างเสร็จ (ไม่ย้ายก้อนโค้ด) • แก้ผังได้ที่ตาราง LAYOUT
+-- =========================================================================
+do
+	tabColors.farm = Color3.fromRGB(255, 140, 40)
+	tabColors.safe = Color3.fromRGB(255, 80, 100)
+	local farmPage = registerTab("farm", "Farm", "🏭", false)
+	UI.sectionControls(farmPage)
+	local safePage = registerTab("safe", "Safe", "🛡", false)
+	UI.sectionControls(safePage)
+
+	-- ลำดับแท็บ (util ถูกยุบ ของในนั้นย้ายไปแท็บอื่นหมดแล้ว)
+	local TAB_ORDER = {"move", "points", "visual", "auto", "farm", "safe", "earn", "server", "tools", "settings", "logs"}
+	-- หมวดของแต่ละแท็บ เรียงจากบนลงล่าง
+	local LAYOUT = {
+		move = {"move_fav", "move_speed", "move_jump", "move_fly", "move_extra", "util_char"},
+		points = {"wp_set", "wp_list", "vis_map", "auto_path", "wp_tools", "wp_death"},
+		visual = {"esp", "obj", "vis_xray", "light", "cam", "visual_hud"},
+		auto = {"auto_interact", "auto_collect", "auto_tool", "auto_guiclick", "auto_sniper", "auto_inventory"},
+		farm = {"auto_farm", "auto_discover", "auto_route", "auto_macro", "auto_shop", "auto_plan", "auto_rules", "auto_presets", "auto_profile"},
+		safe = {"auto_safety", "util_afk", "util_safe", "vis_stream"},
+		earn = {"earn_live", "earn_goal", "earn_hud", "earn_heat", "earn_discord", "earn_log"},
+		server = {"server_info", "server_hop", "tools_player", "server_sniper", "server_reexec", "server_health"},
+		tools = {"tools_general", "tools_custom", "tools_ext"},
+		settings = {"move_qb", "set_color", "set_sechead", "set_theme", "set_fx", "set_ui", "perf", "saver", "set_exec", "set_config"}
+	}
+	-- เมนูเดี่ยวที่ย้ายไปอยู่หมวดอื่น
+	local ROW_MOVES = {
+		["Instant Interact"] = "auto_interact",
+		["Click TP (Ctrl+Click / Tap TP)"] = "wp_tools",
+		["Click Delete (Alt+คลิก / แตะ บนมือถือ)"] = "tools_general",
+		["กู้คืนวัตถุที่ลบไปทั้งหมด"] = "tools_general",
+		["Object Inspector (แตะวัตถุดูข้อมูล)"] = "tools_general",
+		["ประวัติแจ้งเตือน"] = "tools_general",
+		["Notify Player Join / Leave"] = "tools_player",
+		["แจ้งเตือนเพื่อนเข้าเซิร์ฟ"] = "tools_player",
+		["ดูเพื่อนที่อยู่ในเซิร์ฟนี้"] = "tools_player",
+		["Chat Logger"] = "tools_player",
+		["จุดสำคัญในแมพ (ร้าน • NPC • จุดเกิด • พอร์ทัล)"] = "vis_map"
+	}
+	local RENAME = {
+		tools_player = "ผู้เล่นในเซิร์ฟ (ดู / ติดตาม / แจ้งเตือน)",
+		util_afk = "Anti-AFK / กันหลุด",
+		vis_map = "แผนที่ / เรดาร์ / นำทาง",
+		util_world = "โต้ตอบ / ลบของ"
+	}
+
+	-- ---------- สีหัวหมวด (ตั้งค่าได้ใน Set) ----------
+	local shSec = UI.section(tabItems.settings.page, "set_sechead", "🏷", "สีหัวหมวด (แยกหมวดให้ชัด)", nil)
+	addToggleRow(shSec, "แยกสีหัวหมวด", state.secHeadOn ~= false, function(_, render)
+		state.secHeadOn = not (state.secHeadOn ~= false)
+		render(state.secHeadOn)
+		UI.paintAllSecHeads()
+	end)
+	local shLbl = addSectionLabel(shSec, "")
+	local function shText()
+		local k = tostring(state.secHeadColor or "accent")
+		shLbl.Text = "สีหัวหมวด: " .. ((k == "accent") and "ตามสีหลัก" or (k == "tab") and "สีต่างกันตามแท็บ" or k)
+	end
+	shText()
+	addPresetChips(shSec, {"ตามสีหลัก", "ตามแท็บ"}, function(v)
+		state.secHeadColor = (v == "ตามสีหลัก") and "accent" or "tab"
+		shText()
+		UI.paintAllSecHeads()
+	end)
+	local names = {}
+	for _, c in ipairs(UI.SEC_HEAD_COLORS) do table.insert(names, c[1]) end
+	UI.H.chipsIn(shSec, names, function(v)
+		state.secHeadColor = v
+		shText()
+		UI.paintAllSecHeads()
+	end)
+	UI.inputRow(shSec, "ความเข้มสีหัวหมวด (%)", state.secHeadAlpha, function(v)
+		state.secHeadAlpha = math.clamp(math.floor(v), 5, 100)
+		UI.paintAllSecHeads()
+	end)
+	UI.hintLabel(shSec, "หัวหมวดจะมีพื้นสี + แถบสีด้านซ้าย ทำให้แยกออกจากเมนูเปิด/ปิดได้ทันที • 'ตามแท็บ' = แต่ละแท็บสีไม่ซ้ำกัน")
+
+	-- ---------- ย้ายหมวด / เมนู ----------
+	local function findHolder(key)
+		for _, data in pairs(tabItems) do
+			local h = data.page:FindFirstChild("Section_" .. key)
+			if h then return h end
+		end
+		return nil
+	end
+	local function innerOf(key)
+		local h = findHolder(key)
+		local body = h and h:FindFirstChild("Body")
+		return body and body:FindFirstChild("Inner")
+	end
+	for name, key in pairs(ROW_MOVES) do
+		local e = UI.findEntry(name)
+		local inner = innerOf(key)
+		if e and inner then pcall(function() e.row.Parent = inner end) end
+	end
+	for key, title in pairs(RENAME) do
+		local sec = UI.sectionByKey and UI.sectionByKey[key]
+		local h = findHolder(key)
+		if sec and h then
+			for _, d in ipairs(h:GetDescendants()) do
+				if d:IsA("TextLabel") and d.Text == sec.title then d.Text = title break end
+			end
+			sec.title = title
+		end
+	end
+	for tabId, keys in pairs(LAYOUT) do
+		local data = tabItems[tabId]
+		if data then
+			local page = data.page
+			local firstOld = math.huge
+			for i, key in ipairs(keys) do
+				local h = findHolder(key)
+				if h then
+					if h.Parent == page then firstOld = math.min(firstOld, h.LayoutOrder) end
+					h.Parent = page
+					h.LayoutOrder = -100000 + i
+					local sec = UI.sectionByKey and UI.sectionByKey[key]
+					if sec then sec.page = page end
+				end
+			end
+			-- แถว "กางทั้งหมด / พับทั้งหมด" และของที่อยู่บนสุดเดิม ให้อยู่บนสุดต่อไป
+			for _, ch in ipairs(page:GetChildren()) do
+				if ch:IsA("GuiObject") and string.sub(ch.Name, 1, 8) ~= "Section_" and ch.LayoutOrder <= firstOld then
+					ch.LayoutOrder = -200000 + ch.LayoutOrder % 1000
+				end
+			end
+		end
+	end
+	-- หมวดที่ว่างแล้ว -> ซ่อน
+	local wi = innerOf("util_world")
+	if wi then
+		local left = 0
+		for _, ch in ipairs(wi:GetChildren()) do if ch:IsA("GuiObject") then left = left + 1 end end
+		if left == 0 then findHolder("util_world").Visible = false end
+	end
+	-- ลำดับแท็บ + ซ่อนแท็บ Util
+	for i, id in ipairs(TAB_ORDER) do
+		if tabItems[id] then tabItems[id].button.LayoutOrder = i end
+	end
+	if tabItems.util then
+		local leftover = 0
+		for _, ch in ipairs(tabItems.util.page:GetChildren()) do
+			if ch:IsA("GuiObject") and string.sub(ch.Name, 1, 8) == "Section_" and ch.Visible then leftover = leftover + 1 end
+		end
+		if leftover == 0 then tabItems.util.button.Visible = false end
+		if state.uiActiveTab == "util" then state.uiActiveTab = "move" end
+	end
+	UI.paintAllSecHeads()
+	table.insert(UI.onApply, function() pcall(UI.paintAllSecHeads) end)
+
+	-- ---------- นับเมนูบนหัวหน้าต่าง ----------
+	function UI.menuCount(tabId)
+		local seen, total, inTab = {}, 0, 0
+		for _, e in ipairs(UI.rows) do
+			if e.name and not seen[e.name] and UI.isLive(e) then
+				local t = UI.rowPath(e.row)
+				if t and tabItems[t] and tabItems[t].button.Visible then
+					seen[e.name] = true
+					total = total + 1
+					if t == tabId then inTab = inTab + 1 end
+				end
+			end
+		end
+		return total, inTab
+	end
+	function UI.updateSubtitle()
+		if not subTitle then return end
+		local total, inTab = UI.menuCount(activeTabId)
+		local en = state.lang == "EN"
+		subTitle.Text = string.format(en and "v3.19 • %d menus (tab %d) • %s" or "v3.19 • %d เมนู (แท็บนี้ %d) • %s", total, inTab, tostring(state.menuKey))
+	end
+	task.spawn(function()
+		local last = nil
+		while scriptAlive do
+			if f.Visible then
+				local key = tostring(activeTabId) .. tostring(state.menuKey) .. tostring(state.lang) .. #UI.rows
+				if key ~= last or math.random() < 0.1 then
+					last = key
+					pcall(UI.updateSubtitle)
+				end
+			end
+			task.wait(1)
+		end
+	end)
+end
 
 -- v2.7: เปิดระบบที่ถูกบันทึกไว้ว่า "เปิด" ใน Config ให้ทำงานจริง
 do
